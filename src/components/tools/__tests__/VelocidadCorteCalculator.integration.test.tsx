@@ -64,9 +64,12 @@ describe("VelocidadCorteCalculator (integración y casos avanzados)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     // Reset clipboard and default Supabase mock
-    globalThis.navigator.clipboard = {
-      writeText: vi.fn().mockResolvedValue(undefined),
-    } as unknown as Clipboard;
+    Object.defineProperty(globalThis.navigator, "clipboard", {
+      value: {
+        writeText: vi.fn().mockResolvedValue(undefined),
+      },
+      configurable: true,
+    });
     vi.spyOn(supabase, "from").mockReturnValue({
       select: vi
         .fn()

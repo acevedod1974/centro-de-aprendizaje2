@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle, XCircle, AlertTriangle, Ruler } from 'lucide-react';
+import { checkTolerance, Tolerance } from '../../domain/quality';
 
 const CalidadInspector: React.FC = () => {
   const [selectedPart, setSelectedPart] = useState<string>('eje');
@@ -21,29 +22,6 @@ const CalidadInspector: React.FC = () => {
     engranaje: { name: 'Engranaje Cilíndrico', icon: '⚙️' },
     rodamiento: { name: 'Rodamiento de Bolas', icon: '🔵' },
     brida: { name: 'Brida de Conexión', icon: '🔗' }
-  };
-
-  interface RangeTolerance {
-    nominal: number;
-    upper: number;
-    lower: number;
-    max?: undefined;
-  }
-  interface MaxTolerance {
-    max: number;
-    nominal?: undefined;
-    upper?: undefined;
-    lower?: undefined;
-  }
-  type Tolerance = RangeTolerance | MaxTolerance;
-
-  const checkTolerance = (measurement: number, tolerance: Tolerance) => {
-    if (typeof tolerance.max === "number") {
-      return measurement <= tolerance.max;
-    }
-    const upperLimit = tolerance.nominal + tolerance.upper;
-    const lowerLimit = tolerance.nominal + tolerance.lower;
-    return measurement >= lowerLimit && measurement <= upperLimit;
   };
 
   const getStatusIcon = (measurement: number, tolerance: Tolerance) => {
@@ -214,9 +192,9 @@ const CalidadInspector: React.FC = () => {
                         <div>
                           <div className="font-medium">{result.param}</div>
                           <div className="text-sm text-gray-500 dark:text-gray-400">
-                            {result.tolerance.max ? 
-                              `Máximo: ${result.tolerance.max} ${result.unit}` :
-                              `${result.tolerance.nominal}${result.tolerance.upper > 0 ? '+' : ''}${result.tolerance.upper}/${result.tolerance.lower} ${result.unit}`
+                            {"max" in result.tolerance
+                              ? `Máximo: ${result.tolerance.max} ${result.unit}`
+                              : `${result.tolerance.nominal}${result.tolerance.upper > 0 ? '+' : ''}${result.tolerance.upper}/${result.tolerance.lower} ${result.unit}`
                             }
                           </div>
                         </div>

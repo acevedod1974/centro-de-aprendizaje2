@@ -89,7 +89,7 @@ const MaterialesCalculator: React.FC = () => {
     return (material.ultimate_strength || 0) / (material.cost || 1);
   };
 
-  const getThermalExpansion = (material: Material, deltaT: number) => {
+  const getThermalExpansion = (_material: Material, deltaT: number) => {
     // Approximate thermal expansion coefficients (per °C)
     const expansionCoeffs: Record<string, number> = {
       "acero-1045": 11.7e-6,

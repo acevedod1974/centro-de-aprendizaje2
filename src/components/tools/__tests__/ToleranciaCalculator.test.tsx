@@ -5,9 +5,10 @@ import ToleranciaCalculator from "../ToleranciaCalculator";
 beforeAll(() => {
   // Mock getComputedStyle
   if (!window.getComputedStyle) {
-    window.getComputedStyle = () => ({
-      getPropertyValue: () => "",
-    });
+    window.getComputedStyle = () =>
+      ({
+        getPropertyValue: () => "",
+      }) as unknown as CSSStyleDeclaration;
   }
   // Mock scrollTo
   if (!window.scrollTo) {
@@ -15,32 +16,38 @@ beforeAll(() => {
   }
   // Mock canvas getContext
   if (!HTMLCanvasElement.prototype.getContext) {
-    HTMLCanvasElement.prototype.getContext = () => ({
-      fillRect: () => {},
-      clearRect: () => {},
-      getImageData: () => ({ data: [] }),
-      putImageData: () => {},
-      createImageData: () => [],
-      setTransform: () => {},
-      drawImage: () => {},
-      save: () => {},
-      fillText: () => {},
-      restore: () => {},
-      beginPath: () => {},
-      moveTo: () => {},
-      lineTo: () => {},
-      closePath: () => {},
-      stroke: () => {},
-      translate: () => {},
-      scale: () => {},
-      rotate: () => {},
-      arc: () => {},
-      fill: () => {},
-      measureText: () => ({ width: 0 }),
-      transform: () => {},
-      rect: () => {},
-      clip: () => {},
-    });
+    HTMLCanvasElement.prototype.getContext = (() =>
+      ({
+        fillRect: () => {},
+        clearRect: () => {},
+        getImageData: () => ({ data: new Uint8ClampedArray() }),
+        putImageData: () => {},
+        createImageData: () => ({
+          data: new Uint8ClampedArray(),
+          width: 0,
+          height: 0,
+          colorSpace: "srgb",
+        }),
+        setTransform: () => {},
+        drawImage: () => {},
+        save: () => {},
+        fillText: () => {},
+        restore: () => {},
+        beginPath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        closePath: () => {},
+        stroke: () => {},
+        translate: () => {},
+        scale: () => {},
+        rotate: () => {},
+        arc: () => {},
+        fill: () => {},
+        measureText: () => ({ width: 0 }),
+        transform: () => {},
+        rect: () => {},
+        clip: () => {},
+      }) as unknown as CanvasRenderingContext2D) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   }
 });
 
