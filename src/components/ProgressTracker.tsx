@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useQuizProgress } from "../contexts/useQuizProgress";
 import { useAchievements } from "../contexts/useAchievements";
-import { useActivityLog } from "../contexts/ActivityLogContext";
+import { useActivityLog } from "../contexts/useActivityLog";
 
 const ProgressTracker: React.FC = () => {
   const { userProgress } = useQuizProgress();

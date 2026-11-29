@@ -1,29 +1,8 @@
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  ReactNode,
-} from "react";
+import { useState, useEffect, ReactNode } from "react";
 import { safeGetItem, safeSetItem } from "../utils/safeStorage";
-
-interface ActivityLogContextType {
-  activityLog: Record<string, number>;
-  logActivity: () => void;
-}
+import { ActivityLogContext } from "./ActivityLogContextObject";
 
 const ACTIVITY_LOG_KEY = "activityLog";
-
-const ActivityLogContext = createContext<ActivityLogContextType | undefined>(
-  undefined
-);
-
-export const useActivityLog = () => {
-  const ctx = useContext(ActivityLogContext);
-  if (!ctx)
-    throw new Error("useActivityLog must be used within ActivityLogProvider");
-  return ctx;
-};
 
 const getInitialActivityLog = () => {
   const stored = safeGetItem(ACTIVITY_LOG_KEY);

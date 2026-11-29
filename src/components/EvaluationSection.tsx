@@ -4,7 +4,7 @@ import SoldaduraQuiz from "./tools/SoldaduraQuiz";
 import QuizCard, { Quiz } from "./QuizCard";
 import { useQuizProgress } from "../contexts/useQuizProgress";
 import { useAchievements } from "../contexts/useAchievements";
-import { useActivityLog } from "../contexts/ActivityLogContext";
+import { useActivityLog } from "../contexts/useActivityLog";
 import { supabase } from "../supabaseClient";
 import { fallbackQuizzes } from "./fallbackQuizzes";
 

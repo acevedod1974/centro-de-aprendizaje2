@@ -1,19 +1,21 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import Header from "./components/Header";
 import Home from "./components/Home";
-import ProcessSection from "./components/ProcessSection";
-import ToolsSection from "./components/ToolsSection";
-import ResourcesSection from "./components/ResourcesSection";
-import EvaluationSection from "./components/EvaluationSection";
-import ProgressTracker from "./components/ProgressTracker";
 import Footer from "./components/Footer";
 import { motion, AnimatePresence } from "framer-motion";
 import ScrollToTop from "./components/ScrollToTop";
 import { Routes, Route, Link, useLocation } from "react-router-dom";
-import AuthTestPage from "./components/AuthTestPage";
 import ErrorBoundary from "./components/ErrorBoundary";
+import LoadingFallback from "./components/LoadingFallback";
+
+const ProcessSection = lazy(() => import("./components/ProcessSection"));
+const ToolsSection = lazy(() => import("./components/ToolsSection"));
+const ResourcesSection = lazy(() => import("./components/ResourcesSection"));
+const EvaluationSection = lazy(() => import("./components/EvaluationSection"));
+const ProgressTracker = lazy(() => import("./components/ProgressTracker"));
+const AuthTestPage = lazy(() => import("./components/AuthTestPage"));
 
 function App() {
   const location = useLocation();
@@ -37,30 +39,31 @@ function App() {
           <Header />
           <ScrollToTop />
           <ErrorBoundary>
-            <AnimatePresence mode="wait">
-              <motion.main
-                key={location.pathname}
-                initial="initial"
-                animate="in"
-                exit="out"
-                variants={pageVariants}
-                transition={pageTransition}
-                className="min-h-screen"
-              >
-                <Routes location={location}>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/procesos" element={<ProcessSection />} />
-                  <Route path="/herramientas" element={<ToolsSection />} />
-                  <Route
-                    path="/herramientas/:toolId"
-                    element={<ToolsSection />}
-                  />
-                  <Route path="/recursos" element={<ResourcesSection />} />
-                  <Route path="/evaluacion" element={<EvaluationSection />} />
-                  <Route path="/progreso" element={<ProgressTracker />} />
-                  {import.meta.env.DEV && (
-                    <Route path="/auth-test" element={<AuthTestPage />} />
-                  )}
+            <Suspense fallback={<LoadingFallback label="Cargando sección..." />}>
+              <AnimatePresence mode="wait">
+                <motion.main
+                  key={location.pathname}
+                  initial="initial"
+                  animate="in"
+                  exit="out"
+                  variants={pageVariants}
+                  transition={pageTransition}
+                  className="min-h-screen"
+                >
+                  <Routes location={location}>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/procesos" element={<ProcessSection />} />
+                    <Route path="/herramientas" element={<ToolsSection />} />
+                    <Route
+                      path="/herramientas/:toolId"
+                      element={<ToolsSection />}
+                    />
+                    <Route path="/recursos" element={<ResourcesSection />} />
+                    <Route path="/evaluacion" element={<EvaluationSection />} />
+                    <Route path="/progreso" element={<ProgressTracker />} />
+                    {import.meta.env.DEV && (
+                      <Route path="/auth-test" element={<AuthTestPage />} />
+                    )}
                   <Route
                     path="*"
                     element={
@@ -92,9 +95,10 @@ function App() {
                       </div>
                     }
                   />
-                </Routes>
-              </motion.main>
-            </AnimatePresence>
+                  </Routes>
+                </motion.main>
+              </AnimatePresence>
+            </Suspense>
           </ErrorBoundary>
           <Footer />
         </div>

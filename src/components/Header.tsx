@@ -11,7 +11,7 @@ import {
   BarChart,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTheme } from "../contexts/ThemeContext";
+import { useTheme } from "../contexts/useTheme";
 import { Link, useLocation } from "react-router-dom";
 
 const navigation = [
