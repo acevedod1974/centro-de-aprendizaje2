@@ -44,10 +44,14 @@ vi.mock("react-chartjs-2", () => ({
   Chart: () => <div data-testid="chartjs-chart" />,
   Line: () => <div data-testid="chartjs-line" />,
 }));
+const { mockPdfSave } = vi.hoisted(() => ({
+  mockPdfSave: vi.fn(),
+}));
+
 vi.mock("jspdf", () => {
   class JsPDFMock {
     addImage = vi.fn();
-    save = vi.fn();
+    save = mockPdfSave;
   }
   return {
     default: JsPDFMock,
@@ -83,6 +87,10 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import VelocidadCorteCalculator from "../VelocidadCorteCalculator";
 
 describe("VelocidadCorteCalculator", () => {
+  beforeEach(() => {
+    mockPdfSave.mockClear();
+  });
+
   it("renders loading state", async () => {
     render(<VelocidadCorteCalculator />);
     expect(screen.getByText(/cargando materiales/i)).toBeInTheDocument();
@@ -141,7 +149,7 @@ describe("VelocidadCorteCalculator", () => {
     const pdfBtn = screen.getByLabelText(/descargar análisis en pdf/i);
     fireEvent.click(pdfBtn);
     await waitFor(() => {
-      expect(pdfBtn).toBeInTheDocument();
+      expect(mockPdfSave).toHaveBeenCalledWith("velocidades_corte_analisis.pdf");
     });
   });
 

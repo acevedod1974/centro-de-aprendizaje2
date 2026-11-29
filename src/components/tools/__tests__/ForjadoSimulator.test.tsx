@@ -54,6 +54,8 @@ describe("ForjadoSimulator", () => {
     await waitFor(() => {
       expect(screen.getByText(/simulador de forjado/i)).toBeInTheDocument();
     });
-    expect(screen.getByText("Acero 1045")).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Acero 1045" })
+    ).toBeInTheDocument();
   });
 });

@@ -24,6 +24,8 @@ describe("MecanizadoSimulator", () => {
         screen.getByText(/simulador de mecanizado cnc/i)
       ).toBeInTheDocument();
     });
-    expect(screen.getByText("Acero 1045")).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Acero 1045" })
+    ).toBeInTheDocument();
   });
 });
