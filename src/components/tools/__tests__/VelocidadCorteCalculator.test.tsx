@@ -41,6 +41,37 @@ vi.mock("react-chartjs-2", () => ({
   Chart: () => <div data-testid="chartjs-chart" />,
   Line: () => <div data-testid="chartjs-line" />,
 }));
+vi.mock("jspdf", () => ({
+  default: vi.fn().mockImplementation(() => ({
+    addImage: vi.fn(),
+    save: vi.fn(),
+  })),
+}));
+vi.mock("../../../supabaseClient", () => ({
+  supabase: {
+    from: vi.fn(() => ({
+      select: vi.fn().mockResolvedValue({
+        data: [
+          {
+            id: "1",
+            name: "Acero al Carbono",
+            key: "acero",
+            recommended_speed: 100,
+            color: "#3b82f6",
+          },
+          {
+            id: "2",
+            name: "Aluminio 6061",
+            key: "aluminio",
+            recommended_speed: 250,
+            color: "#10b981",
+          },
+        ],
+        error: null,
+      }),
+    })),
+  },
+}));
 
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import VelocidadCorteCalculator from "../VelocidadCorteCalculator";
