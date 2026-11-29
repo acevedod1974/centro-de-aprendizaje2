@@ -1,33 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Calculator, Info, RotateCcw } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import { Line } from "react-chartjs-2";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
-import {
-  Chart,
-  LineElement,
-  PointElement,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-} from "chart.js";
-
-Chart.register(
-  LineElement,
-  PointElement,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-);
+import "../../lib/chartSetup";
 
 interface CuttingMaterial {
   id: string;
@@ -123,6 +98,14 @@ const VelocidadCorteCalculator: React.FC = () => {
     }
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyResults = async () => {
     const mat = materials.find((m) => m.key === material);
     const text = `Material: ${
@@ -134,7 +117,8 @@ const VelocidadCorteCalculator: React.FC = () => {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setCopyError(null);
-      setTimeout(() => setCopied(false), 1200);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1200);
     } catch {
       setCopyError("No se pudo copiar los resultados.");
     }
@@ -143,6 +127,10 @@ const VelocidadCorteCalculator: React.FC = () => {
   const handleDownloadPDF = async () => {
     if (!chartRef.current) return;
     try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
       const canvas = await html2canvas(chartRef.current);
       const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF({ orientation: "landscape" });

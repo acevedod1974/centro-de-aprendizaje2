@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Calculator,
@@ -13,14 +13,18 @@ import {
   Code,
   Atom,
 } from "lucide-react";
-import VelocidadCorteCalculator from "./tools/VelocidadCorteCalculator";
-import SoldaduraQuiz from "./tools/SoldaduraQuiz";
-import ForjadoSimulator from "./tools/ForjadoSimulator";
-import MecanizadoSimulator from "./tools/MecanizadoSimulator";
-import CalidadInspector from "./tools/CalidadInspector";
-import ToleranciaCalculator from "./tools/ToleranciaCalculator";
-import EngranajCalculator from "./tools/EngranajCalculator";
-import MaterialesCalculator from "./tools/MaterialesCalculator";
+import LoadingFallback from "./LoadingFallback";
+
+const VelocidadCorteCalculator = lazy(
+  () => import("./tools/VelocidadCorteCalculator")
+);
+const SoldaduraQuiz = lazy(() => import("./tools/SoldaduraQuiz"));
+const ForjadoSimulator = lazy(() => import("./tools/ForjadoSimulator"));
+const MecanizadoSimulator = lazy(() => import("./tools/MecanizadoSimulator"));
+const CalidadInspector = lazy(() => import("./tools/CalidadInspector"));
+const ToleranciaCalculator = lazy(() => import("./tools/ToleranciaCalculator"));
+const EngranajCalculator = lazy(() => import("./tools/EngranajCalculator"));
+const MaterialesCalculator = lazy(() => import("./tools/MaterialesCalculator"));
 
 const ToolsSection: React.FC = () => {
   const { toolId } = useParams<{ toolId?: string }>();
@@ -163,7 +167,13 @@ const ToolsSection: React.FC = () => {
           </button>
         </div>
 
-        {activeToolComponent || (
+        {activeToolComponent ? (
+          <Suspense
+            fallback={<LoadingFallback label="Cargando herramienta..." />}
+          >
+            {activeToolComponent}
+          </Suspense>
+        ) : (
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-12 text-center">
             <div className="text-5xl mb-4" aria-hidden="true">
               🛠️

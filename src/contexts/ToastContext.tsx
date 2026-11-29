@@ -1,17 +1,5 @@
-import React, { createContext, useState, useRef, useEffect, useCallback } from "react";
-
-interface Toast {
-  id: number;
-  message: string;
-  type?: "success" | "error" | "info";
-}
-
-interface ToastContextType {
-  toasts: Toast[];
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
-}
-
-export const ToastContext = createContext<ToastContextType | undefined>(undefined);
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { Toast, ToastContext } from "./ToastContextObject";
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   children,

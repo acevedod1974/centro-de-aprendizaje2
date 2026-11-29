@@ -13,10 +13,13 @@ globalThis.navigator.clipboard = { writeText: vi.fn() } as Pick<
 >;
 
 // Mock html2canvas to prevent errors in PDF export
-// @ts-expect-error: html2canvas types are not available in the test environment
 vi.mock("html2canvas", () => ({
   __esModule: true,
-  default: vi.fn(() => Promise.resolve(document.createElement("canvas"))),
+  default: vi.fn(() => {
+    const canvas = document.createElement("canvas");
+    canvas.toDataURL = vi.fn(() => "data:image/png;base64,mock");
+    return Promise.resolve(canvas);
+  }),
 }));
 
 // Chart.js and react-chartjs-2 mocks
@@ -41,12 +44,15 @@ vi.mock("react-chartjs-2", () => ({
   Chart: () => <div data-testid="chartjs-chart" />,
   Line: () => <div data-testid="chartjs-line" />,
 }));
-vi.mock("jspdf", () => ({
-  default: vi.fn().mockImplementation(() => ({
-    addImage: vi.fn(),
-    save: vi.fn(),
-  })),
-}));
+vi.mock("jspdf", () => {
+  class JsPDFMock {
+    addImage = vi.fn();
+    save = vi.fn();
+  }
+  return {
+    default: JsPDFMock,
+  };
+});
 vi.mock("../../../supabaseClient", () => ({
   supabase: {
     from: vi.fn(() => ({
@@ -77,9 +83,14 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import VelocidadCorteCalculator from "../VelocidadCorteCalculator";
 
 describe("VelocidadCorteCalculator", () => {
-  it("renders loading state", () => {
+  it("renders loading state", async () => {
     render(<VelocidadCorteCalculator />);
     expect(screen.getByText(/cargando materiales/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/cargando materiales/i)
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("renders material select and allows selection", async () => {
@@ -106,7 +117,6 @@ describe("VelocidadCorteCalculator", () => {
     const diameterInput = screen.getByLabelText(/diámetro de la pieza/i);
     fireEvent.change(diameterInput, { target: { value: 100 } });
     expect(diameterInput).toHaveValue(100);
-    // RPM and feed should update visually (not deeply tested here)
   });
 
   it("copy results button works", async () => {
@@ -116,7 +126,9 @@ describe("VelocidadCorteCalculator", () => {
     });
     const copyBtn = screen.getByLabelText(/copiar resultados/i);
     fireEvent.click(copyBtn);
-    expect(copyBtn).toBeInTheDocument();
+    await waitFor(() => {
+      expect(globalThis.navigator.clipboard.writeText).toHaveBeenCalled();
+    });
   });
 
   it("renders and triggers PDF export button", async () => {
@@ -128,7 +140,9 @@ describe("VelocidadCorteCalculator", () => {
     });
     const pdfBtn = screen.getByLabelText(/descargar análisis en pdf/i);
     fireEvent.click(pdfBtn);
-    expect(pdfBtn).toBeInTheDocument();
+    await waitFor(() => {
+      expect(pdfBtn).toBeInTheDocument();
+    });
   });
 
   it("renders recommendations section", async () => {
@@ -152,6 +166,4 @@ describe("VelocidadCorteCalculator", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/vf = f × rpm/i)).toBeInTheDocument();
   });
-
-  // Add more tests for advanced features as needed
 });

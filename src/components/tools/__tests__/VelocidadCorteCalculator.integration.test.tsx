@@ -27,14 +27,21 @@ vi.mock("react-chartjs-2", () => ({
 }));
 vi.mock("html2canvas", () => ({
   __esModule: true,
-  default: vi.fn(() => Promise.resolve(document.createElement("canvas"))),
+  default: vi.fn(() => {
+    const canvas = document.createElement("canvas");
+    canvas.toDataURL = vi.fn(() => "data:image/png;base64,mock");
+    return Promise.resolve(canvas);
+  }),
 }));
-vi.mock("jspdf", () => ({
-  default: vi.fn().mockImplementation(() => ({
-    addImage: vi.fn(),
-    save: vi.fn(),
-  })),
-}));
+vi.mock("jspdf", () => {
+  class JsPDFMock {
+    addImage = vi.fn();
+    save = vi.fn();
+  }
+  return {
+    default: JsPDFMock,
+  };
+});
 
 const mockCuttingMaterials = [
   {
