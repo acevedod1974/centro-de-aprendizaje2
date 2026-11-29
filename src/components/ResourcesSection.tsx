@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { Resource } from "./resourcesData";
+import { sanitizeUrl } from "../utils/sanitizeUrl";
 
 const ResourcesSection: React.FC = () => {
   const [resources, setResources] = useState<Resource[]>([]);
@@ -21,49 +22,56 @@ const ResourcesSection: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function fetchResources() {
+    let isMounted = true;
+    async function fetchAll() {
       setLoading(true);
       setError(null);
-      const { data, error } = await supabase
-        .from("resources")
-        .select("*")
-        .order("id", { ascending: true });
-      if (error) {
+      try {
+        const [resResult, catResult] = await Promise.all([
+          supabase
+            .from("resources")
+            .select("*")
+            .order("id", { ascending: true }),
+          supabase
+            .from("resource_categories")
+            .select("id, name, icon")
+            .order("id", { ascending: true }),
+        ]);
+        if (!isMounted) return;
+        if (resResult.error) {
+          setError(
+            "No se pudieron cargar los recursos. Intenta de nuevo más tarde."
+          );
+          setResources([]);
+        } else {
+          const mapped = (resResult.data || []).map(
+            (r: Resource & { downloadUrl?: string; viewUrl?: string }) => ({
+              ...r,
+              download_url: r.download_url || r.downloadUrl,
+              view_url: r.view_url || r.viewUrl,
+            })
+          ) as Resource[];
+          setResources(mapped);
+        }
+        if (catResult.error) {
+          setCategories([]);
+        } else {
+          setCategories(catResult.data || []);
+        }
+      } catch {
+        if (!isMounted) return;
         setError(
           "No se pudieron cargar los recursos. Intenta de nuevo más tarde."
         );
         setResources([]);
-      } else {
-        const mapped = (data || []).map(
-          (r: Resource & { downloadUrl?: string; viewUrl?: string }) => ({
-            ...r,
-            download_url: r.download_url || r.downloadUrl,
-            view_url: r.view_url || r.viewUrl,
-          })
-        ) as Resource[];
-        console.log("Supabase connection OK. Resources:", mapped);
-        setResources(mapped);
-      }
-      setLoading(false);
-    }
-    async function fetchCategories() {
-      const { data, error } = await supabase
-        .from("resource_categories")
-        .select("id, name, icon")
-        .order("id", { ascending: true });
-      if (error) {
-        console.error(
-          "No se pudieron cargar las categorías de recursos.",
-          error
-        );
-        setCategories([]);
-      } else {
-        setCategories(data || []);
-        console.log("Supabase connection OK. Resource categories:", data);
+      } finally {
+        if (isMounted) setLoading(false);
       }
     }
-    fetchResources();
-    fetchCategories();
+    fetchAll();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const getTypeIcon = (type: string) => {
@@ -238,7 +246,10 @@ const ResourcesSection: React.FC = () => {
 
                   <div className="flex space-x-3">
                     <a
-                      href={resource.download_url || resource.view_url || "#"}
+                      href={
+                        sanitizeUrl(resource.download_url || resource.view_url) ||
+                        "#"
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex-1 justify-center focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -249,7 +260,10 @@ const ResourcesSection: React.FC = () => {
                       <span>Descargar</span>
                     </a>
                     <a
-                      href={resource.view_url || resource.download_url || "#"}
+                      href={
+                        sanitizeUrl(resource.view_url || resource.download_url) ||
+                        "#"
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center space-x-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400"

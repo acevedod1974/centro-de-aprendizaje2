@@ -10,6 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
+import { sanitizeUrl } from "../utils/sanitizeUrl";
 
 // Define types for process and category
 interface ProcessData {
@@ -75,131 +76,132 @@ const ProcessSection: React.FC = () => {
       : [];
 
   useEffect(() => {
+    let isMounted = true;
     async function fetchProcessesAndCategories() {
       setLoading(true);
       setError(null);
-      // Fetch categories from Supabase
-      const { data: catData, error: catError } = await supabase
-        .from("resource_categories")
-        .select("id, name, icon")
-        .order("id");
-      if (catError) {
-        setError(
-          "No se pudieron cargar las categorías. Intenta de nuevo más tarde."
-        );
-        setProcessCategories({});
-        setLoading(false);
-        return;
-      }
-      // Fetch processes from Supabase
-      const { data, error } = await supabase
-        .from("processes")
-        .select("*")
-        .order("id");
-      if (error) {
-        setError(
-          "No se pudieron cargar los procesos. Intenta de nuevo más tarde."
-        );
-        setProcessCategories({});
-        setLoading(false);
-        return;
-      }
-      // Log para verificar conexión y datos
-      console.log("Supabase connection OK. Data:", data);
-      // Build a map of category metadata from DB
-      const categoryMeta: Record<
-        string,
-        { title: string; icon: string; color: string }
-      > = {};
-      (catData || []).forEach((cat) => {
-        categoryMeta[cat.id] = {
-          title: cat.name,
-          icon: cat.icon,
-          color: "bg-blue-500", // Default color, can be extended with a color field in DB
-        };
-      });
-      // Agrupa por categoría y estructura igual que antes
-      const grouped: Record<string, Category> = {};
-      data.forEach((proc: ProcessData) => {
-        if (!grouped[proc.category]) {
-          const cat = categoryMeta[proc.category] || {
-            title: proc.category,
-            icon: "❓",
-            color: "bg-gray-400",
-          };
-          grouped[proc.category] = {
-            title: cat.title,
+      try {
+        const [
+          { data: catData, error: catError },
+          { data, error: procError },
+        ] = await Promise.all([
+          supabase
+            .from("resource_categories")
+            .select("id, name, icon")
+            .order("id"),
+          supabase.from("processes").select("*").order("id"),
+        ]);
+        if (!isMounted) return;
+        if (catError) {
+          setError(
+            "No se pudieron cargar las categorías. Intenta de nuevo más tarde."
+          );
+          setProcessCategories({});
+          return;
+        }
+        if (procError || !data) {
+          setError(
+            "No se pudieron cargar los procesos. Intenta de nuevo más tarde."
+          );
+          setProcessCategories({});
+          return;
+        }
+        const categoryMeta: Record<
+          string,
+          { title: string; icon: string; color: string }
+        > = {};
+        (catData || []).forEach((cat) => {
+          categoryMeta[cat.id] = {
+            title: cat.name,
             icon: cat.icon,
-            color: cat.color,
-            processes: {},
+            color: "bg-blue-500",
           };
+        });
+        const grouped: Record<string, Category> = {};
+        data.forEach((proc: ProcessData) => {
+          if (!grouped[proc.category]) {
+            const cat = categoryMeta[proc.category] || {
+              title: proc.category,
+              icon: "❓",
+              color: "bg-gray-400",
+            };
+            grouped[proc.category] = {
+              title: cat.title,
+              icon: cat.icon,
+              color: cat.color,
+              processes: {},
+            };
+          }
+          grouped[proc.category].processes[proc.name.toLowerCase()] = {
+            ...proc,
+            applications: parseList(proc.applications as unknown as string),
+            parameters: parseList(proc.parameters as unknown as string),
+            advantages: parseList(proc.advantages as unknown as string),
+            disadvantages: parseList(proc.disadvantages as unknown as string),
+            materials: parseList(proc.materials as unknown as string),
+            tools: parseList(proc.tools as unknown as string),
+          };
+        });
+        setProcessCategories(grouped);
+        if (!selectedProcess) {
+          const firstCat = Object.keys(grouped)[0];
+          if (firstCat) {
+            const firstProc = Object.keys(grouped[firstCat].processes)[0];
+            setSelectedProcess(firstProc);
+          }
         }
-        grouped[proc.category].processes[proc.name.toLowerCase()] = {
-          ...proc,
-          applications: parseList(proc.applications as unknown as string),
-          parameters: parseList(proc.parameters as unknown as string),
-          advantages: parseList(proc.advantages as unknown as string),
-          disadvantages: parseList(proc.disadvantages as unknown as string),
-          materials: parseList(proc.materials as unknown as string),
-          tools: parseList(proc.tools as unknown as string),
-        };
-      });
-      setProcessCategories(grouped);
-      // Selecciona el primer proceso por defecto
-      if (!selectedProcess) {
-        const firstCat = Object.keys(grouped)[0];
-        if (firstCat) {
-          const firstProc = Object.keys(grouped[firstCat].processes)[0];
-          setSelectedProcess(firstProc);
+      } catch {
+        if (isMounted) {
+          setError(
+            "No se pudieron cargar los procesos. Intenta de nuevo más tarde."
+          );
+          setProcessCategories({});
         }
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     }
     fetchProcessesAndCategories();
-    // eslint-disable-next-line
+    return () => {
+      isMounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    async function fetchManual() {
+    let isMounted = true;
+    async function fetchProcessResources() {
       if (!selectedProcess) {
         setManualResource(null);
-        return;
-      }
-      const processName = (selectedProcess || "").trim();
-      console.log("Fetching manual for process:", processName);
-      const { data, error } = await supabase
-        .from("resources")
-        .select("id, title, download_url, view_url")
-        .eq("type", "pdf")
-        .limit(1)
-        .maybeSingle();
-      if (error) {
-        setManualResource(null);
-        console.log("No manual found for process:", processName, error);
-      } else {
-        setManualResource(data);
-        console.log("Manual resource for process:", processName, data);
-      }
-    }
-    async function fetchTools() {
-      if (!selectedProcess) {
         setToolResources([]);
         return;
       }
-      const { data, error } = await supabase
-        .from("tools")
-        .select("id, title, type, url, icon, available")
-        .eq("available", true);
-      if (error) {
+      try {
+        const [manualRes, toolsRes] = await Promise.all([
+          supabase
+            .from("resources")
+            .select("id, title, download_url, view_url")
+            .eq("type", "pdf")
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from("tools")
+            .select("id, title, type, url, icon, available")
+            .eq("available", true),
+        ]);
+        if (!isMounted) return;
+        setManualResource(manualRes.error ? null : manualRes.data);
+        setToolResources(toolsRes.error ? [] : toolsRes.data || []);
+      } catch {
+        if (!isMounted) return;
+        setManualResource(null);
         setToolResources([]);
-        console.log("No tools found for process:", selectedProcess);
-      } else {
-        setToolResources(data || []);
-        console.log("Tools for process:", selectedProcess, data);
       }
     }
-    fetchManual();
-    fetchTools();
+    fetchProcessResources();
+    return () => {
+      isMounted = false;
+    };
   }, [selectedProcess]);
 
   const toggleCategory = (category: string) => {
@@ -516,11 +518,9 @@ const ProcessSection: React.FC = () => {
                             {getProcessImage(process)}
                             <span className="font-medium">{process.name}</span>
                             {process.simulator && (
-                              <Zap
-                                size={16}
-                                className="text-blue-500"
-                                title="Simulador disponible"
-                              />
+                              <span title="Simulador disponible">
+                                <Zap size={16} className="text-blue-500" />
+                              </span>
                             )}
                           </div>
                         </button>
@@ -674,27 +674,31 @@ const ProcessSection: React.FC = () => {
               <div className="mt-8 flex flex-wrap gap-4">
                 {toolResources
                   .filter((tool) => tool.type === "simulator")
-                  .map((tool) => (
-                    <button
-                      key={tool.id}
-                      onClick={() => {
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                        navigate(tool.url);
-                      }}
-                      className="flex items-center space-x-2 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
-                      aria-label={`Abrir ${tool.title}`}
-                      tabIndex={0}
-                    >
-                      <Play size={18} />
-                      <span>{tool.title}</span>
-                    </button>
-                  ))}
+                  .map((tool) => {
+                    const safeUrl = sanitizeUrl(tool.url);
+                    if (!safeUrl) return null;
+                    return (
+                      <button
+                        key={tool.id}
+                        onClick={() => {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          navigate(safeUrl);
+                        }}
+                        className="flex items-center space-x-2 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
+                        aria-label={`Abrir ${tool.title}`}
+                        tabIndex={0}
+                      >
+                        <Play size={18} />
+                        <span>{tool.title}</span>
+                      </button>
+                    );
+                  })}
                 {manualResource ? (
                   <a
                     href={
-                      manualResource.download_url ||
-                      manualResource.view_url ||
-                      "#"
+                      sanitizeUrl(
+                        manualResource.download_url || manualResource.view_url
+                      ) || "#"
                     }
                     className="flex items-center space-x-2 bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
                     aria-label="Abrir manual técnico"
@@ -707,7 +711,9 @@ const ProcessSection: React.FC = () => {
                   </a>
                 ) : (
                   <a
-                    href={`/manuales/${selectedProcess}.pdf`}
+                    href={`/manuales/${encodeURIComponent(
+                      selectedProcess || ""
+                    )}.pdf`}
                     className="flex items-center space-x-2 bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
                     aria-label="Abrir manual técnico"
                     tabIndex={0}
@@ -720,20 +726,24 @@ const ProcessSection: React.FC = () => {
                 )}
                 {toolResources
                   .filter((tool) => tool.type === "calculator")
-                  .map((tool) => (
-                    <a
-                      key={tool.id}
-                      href={tool.url}
-                      className="flex items-center space-x-2 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
-                      aria-label={`Abrir ${tool.title}`}
-                      tabIndex={0}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Settings size={18} />
-                      <span>{tool.title}</span>
-                    </a>
-                  ))}
+                  .map((tool) => {
+                    const safeUrl = sanitizeUrl(tool.url);
+                    if (!safeUrl) return null;
+                    return (
+                      <a
+                        key={tool.id}
+                        href={safeUrl}
+                        className="flex items-center space-x-2 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400 focus:z-10 shadow-sm hover:shadow-lg active:scale-[0.98]"
+                        aria-label={`Abrir ${tool.title}`}
+                        tabIndex={0}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Settings size={18} />
+                        <span>{tool.title}</span>
+                      </a>
+                    );
+                  })}
               </div>
             </div>
           ) : (

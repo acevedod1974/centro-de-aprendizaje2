@@ -9,21 +9,29 @@ export const AuthTestProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
     const getSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user) {
-        setUser({
-          id: data.session.user.id,
-          email: data.session.user.email ?? "",
-        });
-      } else {
-        setUser(null);
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!isMounted) return;
+        if (data.session?.user) {
+          setUser({
+            id: data.session.user.id,
+            email: data.session.user.email ?? "",
+          });
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (isMounted) setUser(null);
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     };
     getSession();
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        if (!isMounted) return;
         if (session?.user) {
           setUser({ id: session.user.id, email: session.user.email ?? "" });
         } else {
@@ -32,6 +40,7 @@ export const AuthTestProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     );
     return () => {
+      isMounted = false;
       listener.subscription.unsubscribe();
     };
   }, []);

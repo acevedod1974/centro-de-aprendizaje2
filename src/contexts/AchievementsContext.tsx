@@ -72,7 +72,7 @@ const getInitialAchievements = () => {
 
 export const AchievementsProvider = ({ children }: { children: ReactNode }) => {
   const [achievements, setAchievements] = useState<Achievement[]>(
-    getInitialAchievements()
+    getInitialAchievements
   );
 
   const unlockAchievements = (
@@ -82,7 +82,7 @@ export const AchievementsProvider = ({ children }: { children: ReactNode }) => {
   ) => {
     setAchievements((prev) => {
       let updated = [...prev];
-      const now = new Date().toLocaleDateString();
+      const now = new Date().toLocaleDateString("es-ES");
       if (
         !updated.find((a) => a.id === "first-quiz")?.unlocked &&
         Object.values(userProgress).filter((q) => q.completed).length === 0
@@ -91,11 +91,14 @@ export const AchievementsProvider = ({ children }: { children: ReactNode }) => {
           a.id === "first-quiz" ? { ...a, unlocked: true, date: now } : a
         );
       }
+      const nextProgressValues = Object.values({
+        ...userProgress,
+        [quizId]: { completed: true },
+      });
       if (
         !updated.find((a) => a.id === "all-quizzes")?.unlocked &&
-        Object.values({ ...userProgress, [quizId]: { completed: true } }).every(
-          (q) => q.completed
-        )
+        nextProgressValues.length > 0 &&
+        nextProgressValues.every((q) => q.completed)
       ) {
         updated = updated.map((a) =>
           a.id === "all-quizzes" ? { ...a, unlocked: true, date: now } : a

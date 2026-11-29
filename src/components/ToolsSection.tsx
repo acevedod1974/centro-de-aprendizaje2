@@ -139,6 +139,18 @@ const ToolsSection: React.FC = () => {
   ];
 
   if (toolId) {
+    const toolComponents: Record<string, React.ReactNode> = {
+      "velocidad-corte": <VelocidadCorteCalculator />,
+      "tolerancia-calculator": <ToleranciaCalculator />,
+      "engranaj-calculator": <EngranajCalculator />,
+      "materiales-calculator": <MaterialesCalculator />,
+      "soldadura-quiz": <SoldaduraQuiz />,
+      "forjado-simulator": <ForjadoSimulator />,
+      "mecanizado-simulator": <MecanizadoSimulator />,
+      "calidad-inspector": <CalidadInspector />,
+    };
+    const activeToolComponent = toolComponents[toolId];
+
     return (
       <div className="max-w-7xl mx-auto px-2 sm:px-4 md:px-8 py-8">
         <div className="mb-6">
@@ -151,14 +163,20 @@ const ToolsSection: React.FC = () => {
           </button>
         </div>
 
-        {toolId === "velocidad-corte" && <VelocidadCorteCalculator />}
-        {toolId === "tolerancia-calculator" && <ToleranciaCalculator />}
-        {toolId === "engranaj-calculator" && <EngranajCalculator />}
-        {toolId === "materiales-calculator" && <MaterialesCalculator />}
-        {toolId === "soldadura-quiz" && <SoldaduraQuiz />}
-        {toolId === "forjado-simulator" && <ForjadoSimulator />}
-        {toolId === "mecanizado-simulator" && <MecanizadoSimulator />}
-        {toolId === "calidad-inspector" && <CalidadInspector />}
+        {activeToolComponent || (
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-12 text-center">
+            <div className="text-5xl mb-4" aria-hidden="true">
+              🛠️
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+              Herramienta no disponible
+            </h2>
+            <p className="text-gray-600 dark:text-gray-300">
+              La herramienta solicitada no existe o todavía se encuentra en
+              desarrollo.
+            </p>
+          </div>
+        )}
       </div>
     );
   }

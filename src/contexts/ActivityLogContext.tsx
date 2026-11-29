@@ -40,7 +40,7 @@ const getInitialActivityLog = () => {
 
 export const ActivityLogProvider = ({ children }: { children: ReactNode }) => {
   const [activityLog, setActivityLog] = useState<Record<string, number>>(
-    getInitialActivityLog()
+    getInitialActivityLog
   );
 
   const logActivity = () => {

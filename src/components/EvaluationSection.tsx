@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { safeSetItem } from "../utils/safeStorage";
 import { Target, TrendingUp, Users, Book, Brain } from "lucide-react";
 import SoldaduraQuiz from "./tools/SoldaduraQuiz";
 import QuizCard, { Quiz } from "./QuizCard";
@@ -8,8 +7,6 @@ import { useAchievements } from "../contexts/useAchievements";
 import { useActivityLog } from "../contexts/ActivityLogContext";
 import { supabase } from "../supabaseClient";
 import { fallbackQuizzes } from "./fallbackQuizzes";
-
-const LOCAL_STORAGE_KEY = "quizUserProgress";
 
 const EvaluationSection: React.FC = () => {
   const [activeQuiz, setActiveQuiz] = useState<string | null>(null);
@@ -21,35 +18,43 @@ const EvaluationSection: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    safeSetItem(LOCAL_STORAGE_KEY, JSON.stringify(userProgress));
-  }, [userProgress]);
-
-  useEffect(() => {
+    let isMounted = true;
     async function fetchQuizzes() {
       setLoading(true);
       setError(null);
-      const { data, error } = await supabase
-        .from("quizzes")
-        .select("id, title, description, process_id, created_at")
-        .order("id");
-      if (error) {
+      try {
+        const { data, error: fetchError } = await supabase
+          .from("quizzes")
+          .select("id, title, description, process_id, created_at")
+          .order("id");
+        if (!isMounted) return;
+        if (fetchError) {
+          setError(
+            "No se pudieron cargar las evaluaciones remotas. Mostrando catálogo local."
+          );
+          setQuizzes(fallbackQuizzes);
+        } else {
+          const supabaseIds = new Set((data || []).map((q) => q.id));
+          const merged = [
+            ...(data || []),
+            ...fallbackQuizzes.filter((q) => !supabaseIds.has(q.id)),
+          ];
+          setQuizzes(merged);
+        }
+      } catch {
+        if (!isMounted) return;
         setError(
-          "No se pudieron cargar las evaluaciones. Intenta de nuevo más tarde."
+          "No se pudieron cargar las evaluaciones remotas. Mostrando catálogo local."
         );
-        setQuizzes(fallbackQuizzes); // Show all fallback quizzes if error
-      } else {
-        // Merge Supabase quizzes with fallback quizzes (avoid duplicates by id)
-        const supabaseIds = new Set((data || []).map((q) => q.id));
-        const merged = [
-          ...(data || []),
-          ...fallbackQuizzes.filter((q) => !supabaseIds.has(q.id)),
-        ];
-        setQuizzes(merged);
-        console.log("Supabase connection OK. Quizzes:", data);
+        setQuizzes(fallbackQuizzes);
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     }
     fetchQuizzes();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   if (loading) {
@@ -59,22 +64,6 @@ const EvaluationSection: React.FC = () => {
         <span className="text-lg text-gray-700 dark:text-gray-200">
           Cargando evaluaciones...
         </span>
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24">
-        <div className="text-6xl mb-4">⚠️</div>
-        <h3 className="text-xl font-semibold text-red-700 dark:text-red-400 mb-2">
-          {error}
-        </h3>
-        <button
-          onClick={() => window.location.reload()}
-          className="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          Reintentar
-        </button>
       </div>
     );
   }
@@ -97,6 +86,7 @@ const EvaluationSection: React.FC = () => {
           </div>
           <SoldaduraQuiz
             onComplete={(score: number) => {
+              unlockAchievements(activeQuiz, score, userProgress);
               setUserProgress((prev) => ({
                 ...prev,
                 [activeQuiz]: {
@@ -107,16 +97,6 @@ const EvaluationSection: React.FC = () => {
                       : score,
                 },
               }));
-              unlockAchievements(activeQuiz, score, {
-                ...userProgress,
-                [activeQuiz]: {
-                  completed: true,
-                  bestScore:
-                    typeof userProgress[activeQuiz]?.bestScore === "number"
-                      ? Math.max(userProgress[activeQuiz].bestScore || 0, score)
-                      : score,
-                },
-              });
               logActivity();
             }}
           />
@@ -246,6 +226,14 @@ const EvaluationSection: React.FC = () => {
           especializados en ingeniería mecánica y tecnologías industriales
           modernas.
         </p>
+        {error && (
+          <div
+            role="status"
+            className="mt-4 rounded-lg border border-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 dark:border-yellow-700 px-4 py-3 text-sm text-yellow-800 dark:text-yellow-200"
+          >
+            ⚠️ {error}
+          </div>
+        )}
       </div>
 
       {/* Enhanced Statistics Overview */}
