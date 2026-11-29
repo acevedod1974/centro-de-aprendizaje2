@@ -40,12 +40,6 @@ const navigation = [
     icon: Award,
     color: "text-purple-500",
   },
-  // {
-  //   path: "/planificador",
-  //   label: "Planificador",
-  //   icon: Calendar,
-  //   color: "text-pink-500",
-  // },
   {
     path: "/progreso",
     label: "Progreso",
@@ -79,7 +73,7 @@ const Header: React.FC = () => {
           </span>
         </Link>
         {/* Desktop Nav */}
-        <nav className="hidden md:flex space-x-4">
+        <nav className="hidden md:flex space-x-4" aria-label="Navegación principal">
           {navigation.map((item) => (
             <Link
               key={item.path}
@@ -98,13 +92,18 @@ const Header: React.FC = () => {
         {/* Theme toggle and mobile menu button */}
         <div className="flex items-center space-x-2">
           <button
+            type="button"
             onClick={handleThemeToggle}
-            className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-none"
+            aria-label={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
           >
             {isDark ? <Sun size={20} /> : <Moon size={20} />}
           </button>
           <button
-            className="md:hidden p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-800"
+            type="button"
+            aria-label={isMenuOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+            aria-expanded={isMenuOpen}
+            className="md:hidden p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
           >
             {isMenuOpen ? <X size={24} /> : <Menu size={24} />}

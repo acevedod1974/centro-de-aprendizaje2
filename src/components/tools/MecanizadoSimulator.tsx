@@ -45,63 +45,62 @@ const MecanizadoSimulator: React.FC = () => {
 
   // --- Fetch all data from Supabase ---
   useEffect(() => {
+    let isMounted = true;
     const fetchAll = async () => {
       setLoading(true);
       setError(null);
       try {
-        console.log("Connecting to Supabase to fetch machining materials...");
-        const { data: matData, error: matError } = await supabase
-          .from("materials")
-          .select("*");
+        const [
+          { data: matData, error: matError },
+          { data: toolData, error: toolError },
+          { data: machineData, error: machineError },
+        ] = await Promise.all([
+          supabase.from("materials").select("*"),
+          supabase.from("machining_tools").select("*"),
+          supabase.from("machining_machines").select("*"),
+        ]);
+        if (!isMounted) return;
+
         if (matError) {
-          console.error("Supabase materials fetch error:", matError);
           throw new Error(
             "No se pudieron cargar los materiales de pieza. Detalle: " +
               matError.message
           );
         }
-        setMaterials(matData || []);
-        console.log("Materials:", matData);
-
-        console.log("Connecting to Supabase to fetch tool materials...");
-        const { data: toolData, error: toolError } = await supabase
-          .from("machining_tools")
-          .select("*");
-        if (toolError)
+        if (toolError) {
           throw new Error(
             "No se pudieron cargar los materiales de herramienta. Detalle: " +
               toolError.message
           );
-        setToolMaterials(toolData || []);
-        console.log("Tool Materials:", toolData);
-
-        console.log("Connecting to Supabase to fetch machine types...");
-        const { data: machineData, error: machineError } = await supabase
-          .from("machining_machines")
-          .select("*");
-        if (machineError)
+        }
+        if (machineError) {
           throw new Error("No se pudieron cargar los tipos de máquina.");
-        setMachineTypes(machineData || []);
-        console.log("Machine Types:", machineData);
+        }
 
-        // Set defaults if not already set
+        setMaterials(matData || []);
+        setToolMaterials(toolData || []);
+        setMachineTypes(machineData || []);
+
         setMaterial((prev) => prev || (matData && matData[0]?.id) || "");
         setToolMaterial((prev) => prev || (toolData && toolData[0]?.id) || "");
         setMachineType(
           (prev) => prev || (machineData && machineData[0]?.id) || ""
         );
       } catch (err) {
+        if (!isMounted) return;
         if (err instanceof Error) {
           setError(err.message || "Error al cargar los datos de Supabase.");
-          console.error("Supabase fetch error:", err);
         } else {
           setError("Error desconocido al cargar los datos de Supabase.");
-          console.error("Supabase fetch error:", err);
         }
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     };
     fetchAll();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // --- Input validation helpers ---
@@ -124,23 +123,19 @@ const MecanizadoSimulator: React.FC = () => {
 
   // --- Simulation Logic ---
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isRunning) {
-      interval = setInterval(() => {
-        setTime((prev) => prev + 1);
-        const materialData = materials.find((m) => m.id === material);
-        const toolData = toolMaterials.find((t) => t.id === toolMaterial);
-        if (!materialData || !toolData) return;
-        // Calculate material removal rate (cm³ per 0.1s)
-        const mrr = (spindleSpeed * feedRate * depthOfCut) / 600000; // cm³ per 0.1s
-        setMaterialRemoved((prev) => Math.max(prev + mrr, 0));
-        // Calculate tool wear
-        const wearRate =
-          ((spindleSpeed / 10000) * materialData.hardness) /
-          toolData.durability;
-        setToolWear((prev) => Math.min(Math.max(prev + wearRate, 0), 100));
-      }, 100);
-    }
+    if (!isRunning) return;
+    const interval: ReturnType<typeof setInterval> = setInterval(() => {
+      setTime((prev) => prev + 1);
+      const materialData = materials.find((m) => m.id === material);
+      const toolData = toolMaterials.find((t) => t.id === toolMaterial);
+      if (!materialData || !toolData) return;
+      const mrr = (spindleSpeed * feedRate * depthOfCut) / 600000; // cm³ per 0.1s
+      setMaterialRemoved((prev) => Math.max(prev + mrr, 0));
+      const safeDurability = toolData.durability > 0 ? toolData.durability : 1;
+      const wearRate =
+        ((spindleSpeed / 10000) * materialData.hardness) / safeDurability;
+      setToolWear((prev) => Math.min(Math.max(prev + wearRate, 0), 100));
+    }, 100);
     return () => clearInterval(interval);
   }, [
     isRunning,

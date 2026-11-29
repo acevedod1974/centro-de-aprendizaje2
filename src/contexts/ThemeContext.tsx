@@ -27,8 +27,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     // Only run in browser
     if (typeof window !== "undefined") {
-      safeSetItem("theme", isDark ? "dark" : "light");
-
       // Apply theme to document
       const root = document.documentElement;
       if (isDark) {
@@ -57,7 +55,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const toggleTheme = () => {
-    setIsDark((prev) => !prev);
+    setIsDark((prev) => {
+      const next = !prev;
+      safeSetItem("theme", next ? "dark" : "light");
+      return next;
+    });
   };
 
   return (

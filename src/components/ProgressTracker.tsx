@@ -37,8 +37,25 @@ const ProgressTracker: React.FC = () => {
   // Safe guards for undefined/null/NaN values
   const completedLessons = completedQuizzes; // Alias for UI compatibility
   const totalLessons = totalQuizzes || 1;
-  const studyTime = Number(userProgress.studyTime) || 0;
-  const currentStreak = Number(userProgress.currentStreak) || 0;
+  const totalActivities = Object.values(activityLog).reduce(
+    (sum, count) => sum + count,
+    0
+  );
+  const studyTime = Number((totalActivities * 0.5).toFixed(1));
+  const currentStreak = (() => {
+    let streak = 0;
+    const cursor = new Date();
+    for (let i = 0; i < 365; i++) {
+      const key = cursor.toISOString().split("T")[0];
+      if ((activityLog[key] || 0) > 0) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  })();
 
   const completionPercentage =
     Math.round((completedLessons / totalLessons) * 100) || 0;
@@ -169,7 +186,7 @@ const ProgressTracker: React.FC = () => {
 
         <motion.div
           className={`bg-gradient-to-br ${getScoreGradient(
-            userProgress.averageScore
+            safeAverageScore
           )} text-white p-6 rounded-2xl shadow-lg`}
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -356,7 +373,9 @@ const ProgressTracker: React.FC = () => {
                     : "bg-gray-200 dark:bg-gray-700"
                 }`}
                 initial={{ height: 0 }}
-                animate={{ height: `${20 + weekActivity[index] * 20}px` }}
+                animate={{
+                  height: `${Math.min(20 + weekActivity[index] * 20, 140)}px`,
+                }}
                 transition={{ delay: 1 + index * 0.1, duration: 0.5 }}
                 style={{ minHeight: 20 }}
               />

@@ -93,10 +93,8 @@ describe("VelocidadCorteCalculator (integración y casos avanzados)", () => {
   });
 
   it("muestra error si falla la exportación a PDF", async () => {
-    vi.mock("html2canvas", () => ({
-      __esModule: true,
-      default: vi.fn(() => Promise.reject("error")),
-    }));
+    const html2canvasMod = await import("html2canvas");
+    vi.mocked(html2canvasMod.default).mockRejectedValueOnce(new Error("error"));
     render(<VelocidadCorteCalculator />);
     await waitFor(() => {
       expect(

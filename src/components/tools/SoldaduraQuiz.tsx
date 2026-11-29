@@ -1,9 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { safeSetItem, safeGetItem } from "../../utils/safeStorage";
+import React, { useState, useEffect, useRef } from "react";
 import { Award, CheckCircle, XCircle, RotateCcw, Zap } from "lucide-react";
 import { supabase } from "../../supabaseClient";
-
-const LOCAL_STORAGE_KEY = "quizUserProgress";
 
 interface Quiz {
   id: string;
@@ -22,6 +19,19 @@ interface Question {
 
 const LEVELS = ["Básico", "Intermedio", "Avanzado"];
 
+const parseQuestionOptions = (rawOptions: unknown): string[] => {
+  if (Array.isArray(rawOptions)) return rawOptions.map(String);
+  if (typeof rawOptions === "string") {
+    try {
+      const parsed = JSON.parse(rawOptions);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
 const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   onComplete,
 }) => {
@@ -36,26 +46,38 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   const [answers, setAnswers] = useState<number[]>([]);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<string>(LEVELS[0]);
+  const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearNextTimer = () => {
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
+    return () => clearNextTimer();
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    clearNextTimer();
     const fetchQuiz = async () => {
       setLoading(true);
       setError(null);
       try {
-        // Fetch quiz metadata
         const { data: quizData, error: quizError } = await supabase
           .from("quizzes")
           .select("id, title, description")
           .eq("title", "Quiz de Soldadura")
           .single();
+        if (!isMounted) return;
         if (quizError || !quizData) {
           setError("No se pudo cargar el quiz de soldadura.");
-          console.error("Supabase quiz fetch error:", quizError);
           setLoading(false);
           return;
         }
         setQuiz(quizData);
-        // Fetch questions for this quiz and selected level
         const { data: questionsData, error: questionsError } = await supabase
           .from("quiz_questions")
           .select(
@@ -64,19 +86,16 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
           .eq("quiz_id", quizData.id)
           .eq("level", selectedLevel)
           .order("created_at", { ascending: true });
+        if (!isMounted) return;
         if (questionsError || !questionsData) {
           setError("No se pudieron cargar las preguntas del quiz.");
-          console.error("Supabase questions fetch error:", questionsError);
           setLoading(false);
           return;
         }
-        // Parse options from JSON if needed
         const parsedQuestions = questionsData.map(
           (q): Question => ({
             ...q,
-            options: Array.isArray(q.options)
-              ? q.options
-              : JSON.parse(q.options as string),
+            options: parseQuestionOptions(q.options),
           })
         );
         setQuestions(parsedQuestions);
@@ -86,32 +105,36 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
         setScore(0);
         setAnswers([]);
         setQuizCompleted(false);
-        console.log("Supabase connectivity: Quiz and questions loaded.");
-      } catch (err) {
-        setError("Error de conexión con Supabase.");
-        console.error("Supabase connectivity error:", err);
+      } catch {
+        if (isMounted) setError("Error de conexión con Supabase.");
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
     fetchQuiz();
+    return () => {
+      isMounted = false;
+    };
   }, [selectedLevel]);
 
   const handleAnswerSelect = (answerIndex: number) => {
+    if (showResult) return;
     setSelectedAnswer(answerIndex);
   };
 
   const handleNextQuestion = () => {
-    if (selectedAnswer === null) return;
+    if (selectedAnswer === null || showResult) return;
     const newAnswers = [...answers, selectedAnswer];
     setAnswers(newAnswers);
     if (selectedAnswer === questions[currentQuestion].correct_option) {
-      setScore(score + 1);
+      setScore((prev) => prev + 1);
     }
     setShowResult(true);
-    setTimeout(() => {
+    clearNextTimer();
+    nextTimerRef.current = setTimeout(() => {
+      nextTimerRef.current = null;
       if (currentQuestion < questions.length - 1) {
-        setCurrentQuestion(currentQuestion + 1);
+        setCurrentQuestion((prev) => prev + 1);
         setSelectedAnswer(null);
         setShowResult(false);
       } else {
@@ -121,6 +144,7 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   };
 
   const resetQuiz = () => {
+    clearNextTimer();
     setCurrentQuestion(0);
     setSelectedAnswer(null);
     setShowResult(false);
@@ -130,38 +154,27 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   };
 
   const getScoreColor = () => {
-    const percentage = (score / questions.length) * 100;
+    const percentage =
+      questions.length > 0 ? (score / questions.length) * 100 : 0;
     if (percentage >= 80) return "text-green-600";
     if (percentage >= 60) return "text-yellow-600";
     return "text-red-600";
   };
 
   const getScoreMessage = () => {
-    const percentage = (score / questions.length) * 100;
+    const percentage =
+      questions.length > 0 ? (score / questions.length) * 100 : 0;
     if (percentage >= 80) return "¡Excelente conocimiento en soldadura! 🏆";
     if (percentage >= 60) return "Buen desempeño, sigue estudiando 📚";
     return "Necesitas repasar los conceptos básicos 📖";
   };
 
   useEffect(() => {
-    if (quizCompleted) {
-      // Save best score and completion to localStorage
-      const stored = safeGetItem(LOCAL_STORAGE_KEY);
-      let progress = {};
-      try {
-        progress = stored ? JSON.parse(stored) : {};
-      } catch {
-        progress = {};
-      }
-      const prev = progress[quiz?.id || "soldadura"] || {};
-      const bestScore = prev.bestScore
-        ? Math.max(prev.bestScore, score * 20)
-        : score * 20;
-      progress[quiz?.id || "soldadura"] = { completed: true, bestScore };
-      safeSetItem(LOCAL_STORAGE_KEY, JSON.stringify(progress));
-      if (onComplete) onComplete(score * 20);
+    if (quizCompleted && questions.length > 0) {
+      const percentage = Math.round((score / questions.length) * 100);
+      if (onComplete) onComplete(percentage);
     }
-    // eslint-disable-next-line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quizCompleted]);
 
   if (loading) {

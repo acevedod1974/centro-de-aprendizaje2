@@ -72,83 +72,107 @@ const ForjadoSimulator: React.FC = () => {
     }[]
   >([]);
 
+  const MAX_HISTORY_POINTS = 120;
+
   useEffect(() => {
+    let isMounted = true;
     const fetchData = async () => {
       setLoading(true);
       setError(null);
       try {
-        const { data: matData, error: matError } = await supabase
-          .from("materials")
-          .select("*");
-        const { data: procData, error: procError } = await supabase
-          .from("forging_processes")
-          .select("*");
+        const [
+          { data: matData, error: matError },
+          { data: procData, error: procError },
+        ] = await Promise.all([
+          supabase.from("materials").select("*"),
+          supabase.from("forging_processes").select("*"),
+        ]);
+        if (!isMounted) return;
         if (matError || !matData) throw matError;
         if (procError || !procData) throw procError;
         setMaterials(matData);
         setForgeTypes(procData);
-        // Set defaults if not set
         if (!materialType && matData.length > 0)
           setMaterialType(matData[0].key);
         if (!forgeType && procData.length > 0) setForgeType(procData[0].key);
-      } catch (err) {
-        setError("Error al cargar datos de Supabase.");
-        console.error("Supabase fetch error:", err);
+      } catch {
+        if (isMounted) setError("Error al cargar datos de Supabase.");
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
     fetchData();
-    // eslint-disable-next-line
+    return () => {
+      isMounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const simRef = React.useRef({ time, deformation, temperature });
+  simRef.current = { time, deformation, temperature };
+
   useEffect(() => {
-    if (isRunning && materials.length > 0 && forgeTypes.length > 0) {
-      const interval = setInterval(() => {
-        setTime((prev) => prev + simulationSpeed);
-        const material = materials.find((m) => m.key === materialType);
-        const forge = forgeTypes.find((f) => f.key === forgeType);
-        if (!material || !forge) return;
-        const tempFactor = Math.max(
-          0,
-          Math.min(
-            1,
-            (temperature - material.temp_min) /
-              (material.temp_max - material.temp_min)
-          )
-        );
-        const effectiveForce =
-          (force * tempFactor * forge.efficiency) / material.resistance;
-        setDeformation((prev) => {
-          const newDeformation = prev + effectiveForce * simulationSpeed * 0.01;
-          return Math.min(newDeformation, 100);
-        });
-        setTemperature((prev) => Math.max(20, prev - simulationSpeed * 2));
-        setHistory((prev) => [
+    if (!isRunning || materials.length === 0 || forgeTypes.length === 0) return;
+
+    const material = materials.find((m) => m.key === materialType);
+    const forge = forgeTypes.find((f) => f.key === forgeType);
+    if (!material || !forge) return;
+
+    const tempSpan = material.temp_max - material.temp_min;
+    const safeResistance = material.resistance > 0 ? material.resistance : 1;
+
+    const interval = setInterval(() => {
+      const current = simRef.current;
+      const tempFactor =
+        tempSpan > 0
+          ? Math.max(0, Math.min(1, (current.temperature - material.temp_min) / tempSpan))
+          : 0;
+      const effectiveForce =
+        (force * tempFactor * forge.efficiency) / safeResistance;
+
+      const nextTime = current.time + simulationSpeed;
+      const nextDeformation = Math.min(
+        current.deformation + effectiveForce * simulationSpeed * 0.01,
+        100
+      );
+      const nextTemperature = Math.max(
+        20,
+        current.temperature - simulationSpeed * 2
+      );
+
+      simRef.current = {
+        time: nextTime,
+        deformation: nextDeformation,
+        temperature: nextTemperature,
+      };
+
+      setTime(nextTime);
+      setDeformation(nextDeformation);
+      setTemperature(nextTemperature);
+      setHistory((prev) => {
+        const next = [
           ...prev,
           {
-            time: time + simulationSpeed,
-            deformation: Math.min(
-              deformation + effectiveForce * simulationSpeed * 0.01,
-              100
-            ),
-            temperature: Math.max(20, temperature - simulationSpeed * 2),
+            time: nextTime,
+            deformation: nextDeformation,
+            temperature: nextTemperature,
           },
-        ]);
-      }, 100);
-      return () => clearInterval(interval);
-    }
+        ];
+        return next.length > MAX_HISTORY_POINTS
+          ? next.slice(next.length - MAX_HISTORY_POINTS)
+          : next;
+      });
+    }, 100);
+
+    return () => clearInterval(interval);
   }, [
     isRunning,
-    temperature,
     force,
     materialType,
     forgeType,
     simulationSpeed,
     materials,
     forgeTypes,
-    time,
-    deformation,
   ]);
 
   const resetSimulation = () => {
@@ -156,6 +180,8 @@ const ForjadoSimulator: React.FC = () => {
     setTime(0);
     setDeformation(0);
     setTemperature(1200);
+    setHistory([]);
+    simRef.current = { time: 0, deformation: 0, temperature: 1200 };
   };
 
   const getTemperatureColor = () => {

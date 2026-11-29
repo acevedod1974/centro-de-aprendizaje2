@@ -23,8 +23,22 @@ const CalidadInspector: React.FC = () => {
     brida: { name: 'Brida de Conexión', icon: '🔗' }
   };
 
-  const checkTolerance = (measurement: number, tolerance: any) => {
-    if (tolerance.max) {
+  interface RangeTolerance {
+    nominal: number;
+    upper: number;
+    lower: number;
+    max?: undefined;
+  }
+  interface MaxTolerance {
+    max: number;
+    nominal?: undefined;
+    upper?: undefined;
+    lower?: undefined;
+  }
+  type Tolerance = RangeTolerance | MaxTolerance;
+
+  const checkTolerance = (measurement: number, tolerance: Tolerance) => {
+    if (typeof tolerance.max === "number") {
       return measurement <= tolerance.max;
     }
     const upperLimit = tolerance.nominal + tolerance.upper;
@@ -32,7 +46,7 @@ const CalidadInspector: React.FC = () => {
     return measurement >= lowerLimit && measurement <= upperLimit;
   };
 
-  const getStatusIcon = (measurement: number, tolerance: any) => {
+  const getStatusIcon = (measurement: number, tolerance: Tolerance) => {
     const isWithinTolerance = checkTolerance(measurement, tolerance);
     if (isWithinTolerance) {
       return <CheckCircle className="text-green-500" size={20} />;
@@ -40,7 +54,7 @@ const CalidadInspector: React.FC = () => {
     return <XCircle className="text-red-500" size={20} />;
   };
 
-  const getStatusColor = (measurement: number, tolerance: any) => {
+  const getStatusColor = (measurement: number, tolerance: Tolerance) => {
     const isWithinTolerance = checkTolerance(measurement, tolerance);
     return isWithinTolerance ? 'text-green-600' : 'text-red-600';
   };
