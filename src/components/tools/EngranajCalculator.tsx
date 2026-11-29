@@ -1,102 +1,47 @@
 import React, { useEffect, useState } from "react";
-import { supabase } from "../../supabaseClient";
 import { Settings, Calculator, Info, RotateCcw, Cog } from "lucide-react";
-
-interface Material {
-  id: string;
-  name: string;
-  density: number;
-  yield_strength?: number;
-  ultimate_strength?: number;
-  hardness?: number;
-}
-
-interface GearApplication {
-  id: string;
-  name: string;
-  service_factor: number;
-  description?: string;
-}
+import {
+  calculateGearMetrics,
+  validateGearInputs,
+} from "../../domain/gears";
+import {
+  fetchGearCatalog,
+  GearApplicationDTO,
+  GearMaterialDTO,
+} from "../../services/learningService";
 
 const EngranajCalculator: React.FC = () => {
-  // --- Dynamic Materials from Supabase ---
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [loadingMaterials, setLoadingMaterials] = useState(true);
-  const [errorMaterials, setErrorMaterials] = useState<string | null>(null);
-
-  // --- Dynamic Applications from Supabase ---
-  const [applications, setApplications] = useState<GearApplication[]>([]);
-  const [loadingApplications, setLoadingApplications] = useState(true);
-  const [errorApplications, setErrorApplications] = useState<string | null>(
-    null
-  );
+  const [materials, setMaterials] = useState<GearMaterialDTO[]>([]);
+  const [applications, setApplications] = useState<GearApplicationDTO[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchMaterials = async () => {
-      setLoadingMaterials(true);
-      setErrorMaterials(null);
-      console.log("Connecting to Supabase to fetch materials...");
-      const { data, error } = await supabase.from("materials").select("*");
-      if (error) {
-        setErrorMaterials("No se pudieron cargar los materiales.");
-        console.error("Supabase materials fetch error:", error);
-      } else {
-        // Convertir a número los campos relevantes
-        setMaterials(
-          (data || []).map((mat) => ({
-            ...mat,
-            density: Number(mat.density),
-            yield_strength:
-              mat.yield_strength !== null && mat.yield_strength !== undefined
-                ? Number(mat.yield_strength)
-                : undefined,
-            ultimate_strength:
-              mat.ultimate_strength !== null &&
-              mat.ultimate_strength !== undefined
-                ? Number(mat.ultimate_strength)
-                : undefined,
-            hardness:
-              mat.hardness !== null && mat.hardness !== undefined
-                ? Number(mat.hardness)
-                : undefined,
-          }))
+    let isMounted = true;
+    const loadCatalog = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { materials: mats, applications: apps } =
+          await fetchGearCatalog();
+        if (!isMounted) return;
+        setMaterials(mats);
+        setApplications(apps);
+      } catch (err) {
+        if (!isMounted) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar los datos de engranajes."
         );
-        console.log("Supabase connection OK. Materials:", data);
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoadingMaterials(false);
     };
-    fetchMaterials();
-  }, []);
-
-  useEffect(() => {
-    const fetchApplications = async () => {
-      setLoadingApplications(true);
-      setErrorApplications(null);
-      console.log("Connecting to Supabase to fetch gear applications...");
-      const { data, error } = await supabase
-        .from("gear_applications")
-        .select("*");
-      if (error) {
-        setErrorApplications("No se pudieron cargar los tipos de aplicación.");
-        console.error("Supabase gear_applications fetch error:", error);
-      } else {
-        // Compatibilidad: acepta service_factor o servicefactor
-        setApplications(
-          (data || []).map((app) => ({
-            ...app,
-            service_factor:
-              app.service_factor !== null && app.service_factor !== undefined
-                ? Number(app.service_factor)
-                : app.servicefactor !== null && app.servicefactor !== undefined
-                ? Number(app.servicefactor)
-                : undefined,
-          }))
-        );
-        console.log("Supabase connection OK. Gear Applications:", data);
-      }
-      setLoadingApplications(false);
+    loadCatalog();
+    return () => {
+      isMounted = false;
     };
-    fetchApplications();
   }, []);
 
   // --- UI State ---
@@ -108,29 +53,9 @@ const EngranajCalculator: React.FC = () => {
   const [materialId, setMaterialId] = useState<string>("");
   const [applicationId, setApplicationId] = useState<string>("");
 
-  // --- Find selected material/application ---
   const materialData = materials.find((m) => m.id === materialId);
   const appData = applications.find((a) => a.id === applicationId);
 
-  // Debug: log types and values for diagnosis (debe ir después de la declaración de materialData y appData)
-  useEffect(() => {
-    if (materialData) {
-      console.log(
-        "Material yield_strength:",
-        materialData.yield_strength,
-        typeof materialData.yield_strength
-      );
-    }
-    if (appData) {
-      console.log(
-        "Application service_factor:",
-        appData.service_factor,
-        typeof appData.service_factor
-      );
-    }
-  }, [materialData, appData]);
-
-  // Set default materialId and applicationId after data loads
   useEffect(() => {
     if (materials.length && !materialId) {
       setMaterialId(materials[0].id);
@@ -143,48 +68,29 @@ const EngranajCalculator: React.FC = () => {
     }
   }, [applications, applicationId]);
 
-  // --- Calculations (only if materialData exists) ---
-  const validYield =
-    materialData &&
-    typeof materialData.yield_strength === "number" &&
-    materialData.yield_strength > 0;
-  const validService =
-    appData &&
-    typeof appData.service_factor === "number" &&
-    appData.service_factor > 0;
-  const gearRatio = teethGear / teethPinion;
-  const pitchDiameterPinion = module * teethPinion;
-  const pitchDiameterGear = module * teethGear;
-  const outsideDiameterPinion = pitchDiameterPinion + 2 * module;
-  const outsideDiameterGear = pitchDiameterGear + 2 * module;
-  const rootDiameterPinion = pitchDiameterPinion - 2.5 * module;
-  const rootDiameterGear = pitchDiameterGear - 2.5 * module;
-  const centerDistance = (pitchDiameterPinion + pitchDiameterGear) / 2;
-  const circularPitch = Math.PI * module;
-  const lewisFormFactor = 0.154 - 0.912 / teethPinion;
-  const allowableLoad =
-    validYield && validService
-      ? ((materialData.yield_strength as number) *
-          faceWidth *
-          module *
-          lewisFormFactor) /
-        (appData.service_factor as number)
-      : null;
-  const assumedRPM = 1000;
-  const tangentialVelocity =
-    (Math.PI * pitchDiameterPinion * assumedRPM) / (60 * 1000);
-  const volumePinion =
-    (Math.PI * Math.pow(outsideDiameterPinion / 2, 2) * faceWidth) /
-    1_000_000_000;
-  const volumeGear =
-    (Math.PI * Math.pow(outsideDiameterGear / 2, 2) * faceWidth) /
-    1_000_000_000;
-  const weightPinion = materialData
-    ? volumePinion * materialData.density * 1000
-    : 0;
-  const weightGear = materialData
-    ? volumeGear * materialData.density * 1000
-    : 0;
+  const {
+    gearRatio,
+    pitchDiameterPinion,
+    pitchDiameterGear,
+    outsideDiameterPinion,
+    outsideDiameterGear,
+    rootDiameterPinion,
+    rootDiameterGear,
+    centerDistance,
+    circularPitch,
+    allowableLoad,
+    tangentialVelocity,
+    weightPinion,
+    weightGear,
+  } = calculateGearMetrics({
+    module,
+    teethPinion,
+    teethGear,
+    faceWidth,
+    density: materialData?.density,
+    yieldStrength: materialData?.yield_strength,
+    serviceFactor: appData?.service_factor,
+  });
 
   const resetCalculator = () => {
     setModule(2);
@@ -211,30 +117,18 @@ const EngranajCalculator: React.FC = () => {
     }
   };
 
-  // --- Input validation helpers ---
-  const validateInputs = () => {
-    if (module < 0.5 || module > 10)
-      return "El módulo debe estar entre 0.5 y 10 mm.";
-    if (teethPinion < 12 || teethPinion > 100)
-      return "El piñón debe tener entre 12 y 100 dientes.";
-    if (teethGear < 15 || teethGear > 200)
-      return "El engranaje debe tener entre 15 y 200 dientes.";
-    if (faceWidth < 5 || faceWidth > 100)
-      return "El ancho de cara debe estar entre 5 y 100 mm.";
-    if (pressureAngle !== 14.5 && pressureAngle !== 20 && pressureAngle !== 25)
-      return "Ángulo de presión no válido.";
-    if (teethGear <= teethPinion)
-      return "El engranaje debe tener más dientes que el piñón.";
-    if (!materialData) return "Selecciona un material válido.";
-    if (!appData) return "Selecciona un tipo de aplicación válido.";
-    return null;
-  };
-  const inputError = validateInputs();
+  const inputError = validateGearInputs({
+    module,
+    teethPinion,
+    teethGear,
+    faceWidth,
+    pressureAngle,
+    hasMaterial: Boolean(materialData),
+    hasApplication: Boolean(appData),
+  });
 
-  if (loadingMaterials || loadingApplications)
-    return <div>Cargando datos...</div>;
-  if (errorMaterials) return <div>{errorMaterials}</div>;
-  if (errorApplications) return <div>{errorApplications}</div>;
+  if (loading) return <div>Cargando datos...</div>;
+  if (error) return <div>{error}</div>;
   if (!materialData) return <div>No hay materiales disponibles.</div>;
   if (!appData) return <div>No hay tipos de aplicación disponibles.</div>;
 

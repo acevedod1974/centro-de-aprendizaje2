@@ -144,3 +144,156 @@ export async function fetchResourcesCatalog(): Promise<{
       : ((catResult.data || []) as ResourceCategoryDTO[]),
   };
 }
+
+export interface GearMaterialDTO {
+  id: string;
+  name: string;
+  density: number;
+  yield_strength?: number;
+  ultimate_strength?: number;
+  hardness?: number;
+}
+
+export interface GearApplicationDTO {
+  id: string;
+  name: string;
+  service_factor?: number;
+  description?: string;
+}
+
+export async function fetchGearCatalog(): Promise<{
+  materials: GearMaterialDTO[];
+  applications: GearApplicationDTO[];
+}> {
+  const [matRes, appRes] = await Promise.all([
+    supabase.from("materials").select("*"),
+    supabase.from("gear_applications").select("*"),
+  ]);
+
+  if (matRes.error) {
+    throw new Error("No se pudieron cargar los materiales.");
+  }
+  if (appRes.error) {
+    throw new Error("No se pudieron cargar los tipos de aplicación.");
+  }
+
+  const materials: GearMaterialDTO[] = (matRes.data || []).map((mat) => ({
+    ...mat,
+    density: Number(mat.density),
+    yield_strength:
+      mat.yield_strength !== null && mat.yield_strength !== undefined
+        ? Number(mat.yield_strength)
+        : undefined,
+    ultimate_strength:
+      mat.ultimate_strength !== null && mat.ultimate_strength !== undefined
+        ? Number(mat.ultimate_strength)
+        : undefined,
+    hardness:
+      mat.hardness !== null && mat.hardness !== undefined
+        ? Number(mat.hardness)
+        : undefined,
+  }));
+
+  const applications: GearApplicationDTO[] = (appRes.data || []).map((app) => ({
+    ...app,
+    service_factor:
+      app.service_factor !== null && app.service_factor !== undefined
+        ? Number(app.service_factor)
+        : app.servicefactor !== null && app.servicefactor !== undefined
+        ? Number(app.servicefactor)
+        : undefined,
+  }));
+
+  return { materials, applications };
+}
+
+export interface MaterialCatalogDTO {
+  id: string;
+  name: string;
+  category: string;
+  density?: number;
+  young_modulus?: number;
+  yield_strength?: number;
+  ultimate_strength?: number;
+  elongation?: number;
+  hardness?: number;
+  thermal_conductivity?: number;
+  specific_heat?: number;
+  melting_point?: number;
+  cost?: number;
+  applications?: string[];
+  advantages?: string[];
+  disadvantages?: string[];
+}
+
+export async function fetchMaterialsCatalog(): Promise<MaterialCatalogDTO[]> {
+  const { data, error } = await supabase.from("materials").select("*");
+  if (error) {
+    throw new Error("No se pudieron cargar los materiales desde la base de datos.");
+  }
+  return (data || []) as MaterialCatalogDTO[];
+}
+
+export interface SoldaduraQuizDTO {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface SoldaduraQuestionDTO {
+  id: string;
+  question_text: string;
+  options: string[];
+  correct_option: number;
+  explanation: string;
+  level: string;
+}
+
+const parseQuestionOptions = (rawOptions: unknown): string[] => {
+  if (Array.isArray(rawOptions)) return rawOptions.map(String);
+  if (typeof rawOptions === "string") {
+    try {
+      const parsed = JSON.parse(rawOptions);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+export async function fetchSoldaduraQuiz(level: string): Promise<{
+  quiz: SoldaduraQuizDTO;
+  questions: SoldaduraQuestionDTO[];
+}> {
+  const { data: quizData, error: quizError } = await supabase
+    .from("quizzes")
+    .select("id, title, description")
+    .eq("title", "Quiz de Soldadura")
+    .single();
+
+  if (quizError || !quizData) {
+    throw new Error("No se pudo cargar el quiz de soldadura.");
+  }
+
+  const { data: questionsData, error: questionsError } = await supabase
+    .from("quiz_questions")
+    .select("id, question_text, options, correct_option, explanation, level")
+    .eq("quiz_id", quizData.id)
+    .eq("level", level)
+    .order("created_at", { ascending: true });
+
+  if (questionsError || !questionsData) {
+    throw new Error("No se pudieron cargar las preguntas del quiz.");
+  }
+
+  const questions: SoldaduraQuestionDTO[] = questionsData.map((q) => ({
+    ...q,
+    options: parseQuestionOptions(q.options),
+  }));
+
+  return {
+    quiz: quizData as SoldaduraQuizDTO,
+    questions,
+  };
+}

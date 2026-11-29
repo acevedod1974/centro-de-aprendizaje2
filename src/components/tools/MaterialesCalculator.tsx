@@ -1,34 +1,21 @@
 import React, { useEffect, useState } from "react";
+import { Atom, Calculator, Info, RotateCcw } from "lucide-react";
 import {
-  Atom,
-  Calculator,
-  Info,
-  RotateCcw,
-  // Zap, // Removed unused import
-} from "lucide-react";
-import { supabase } from "../../supabaseClient";
-
-interface Material {
-  id: string;
-  name: string;
-  category: string;
-  density?: number;
-  young_modulus?: number;
-  yield_strength?: number;
-  ultimate_strength?: number;
-  elongation?: number;
-  hardness?: number;
-  thermal_conductivity?: number;
-  specific_heat?: number;
-  melting_point?: number;
-  cost?: number;
-  applications?: string[];
-  advantages?: string[];
-  disadvantages?: string[];
-}
+  calculateMaterialCost,
+  calculateMaterialWeight,
+  getCostEffectiveness,
+  getStrengthToWeightRatio,
+  getThermalExpansion,
+} from "../../domain/materials";
+import {
+  fetchMaterialsCatalog,
+  MaterialCatalogDTO,
+} from "../../services/learningService";
 
 const MaterialesCalculator: React.FC = () => {
-  const [materials, setMaterials] = useState<Material[]>([]);
+  const [materials, setMaterials] = useState<MaterialCatalogDTO[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedMaterial1, setSelectedMaterial1] =
     useState<string>("acero-1045");
   const [selectedMaterial2, setSelectedMaterial2] =
@@ -38,17 +25,37 @@ const MaterialesCalculator: React.FC = () => {
   const [loadType, setLoadType] = useState<string>("tension");
 
   useEffect(() => {
-    const fetchMaterials = async () => {
-      console.log("Connecting to Supabase to fetch materials...");
-      const { data, error } = await supabase.from("materials").select("*");
-      if (error) {
-        console.error("Supabase materials fetch error:", error);
-      } else {
-        console.log("Supabase connection OK. Materials:", data);
-        setMaterials(data || []);
+    let isMounted = true;
+    const loadMaterials = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await fetchMaterialsCatalog();
+        if (!isMounted) return;
+        setMaterials(data);
+        if (data.length >= 2) {
+          setSelectedMaterial1((prev) =>
+            data.some((m) => m.id === prev) ? prev : data[0].id
+          );
+          setSelectedMaterial2((prev) =>
+            data.some((m) => m.id === prev) ? prev : data[1].id
+          );
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar los materiales."
+        );
+      } finally {
+        if (isMounted) setLoading(false);
       }
     };
-    fetchMaterials();
+    loadMaterials();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const material1 = materials.find(
@@ -58,55 +65,49 @@ const MaterialesCalculator: React.FC = () => {
     (material) => material.id === selectedMaterial2
   );
 
-  // Prevent calculations if materials are not loaded yet
-  if (!material1 || !material2) {
+  if (loading) {
     return (
       <div className="max-w-7xl mx-auto p-6">
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden p-8 text-center">
           <p className="text-lg text-gray-700 dark:text-gray-200">
-            {materials.length === 0
-              ? "Cargando materiales desde la base de datos..."
-              : "Selecciona materiales válidos para comparar."}
+            Cargando materiales desde la base de datos...
           </p>
         </div>
       </div>
     );
   }
 
-  const calculateWeight = (material: Material) => {
-    return (volume * (material.density || 0)) / 1000; // kg
-  };
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden p-8 text-center">
+          <p className="text-lg text-red-600 dark:text-red-400">{error}</p>
+        </div>
+      </div>
+    );
+  }
 
-  const calculateCost = (material: Material) => {
-    return calculateWeight(material) * (material.cost || 0);
-  };
+  if (!material1 || !material2) {
+    return (
+      <div className="max-w-7xl mx-auto p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden p-8 text-center">
+          <p className="text-lg text-gray-700 dark:text-gray-200">
+            Selecciona materiales válidos para comparar.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-  const getStrengthToWeightRatio = (material: Material) => {
-    return (material.ultimate_strength || 0) / (material.density || 1);
-  };
+  const calculateWeight = (material: MaterialCatalogDTO) =>
+    calculateMaterialWeight(volume, material.density);
 
-  const getCostEffectiveness = (material: Material) => {
-    return (material.ultimate_strength || 0) / (material.cost || 1);
-  };
-
-  const getThermalExpansion = (_material: Material, deltaT: number) => {
-    // Approximate thermal expansion coefficients (per °C)
-    const expansionCoeffs: Record<string, number> = {
-      "acero-1045": 11.7e-6,
-      "acero-304": 17.3e-6,
-      "aluminio-6061": 23.6e-6,
-      "titanio-gr2": 8.6e-6,
-      "cobre-c101": 16.5e-6,
-      "magnesio-az31": 26.0e-6,
-    };
-
-    const coeff = expansionCoeffs[selectedMaterial1] || 12e-6;
-    return coeff * deltaT * 1000; // mm/m
-  };
+  const calculateCost = (material: MaterialCatalogDTO) =>
+    calculateMaterialCost(volume, material);
 
   const resetCalculator = () => {
-    setSelectedMaterial1("acero-1045");
-    setSelectedMaterial2("aluminio-6061");
+    setSelectedMaterial1(materials[0]?.id || "acero-1045");
+    setSelectedMaterial2(materials[1]?.id || "aluminio-6061");
     setVolume(1000);
     setTemperature(20);
     setLoadType("tension");

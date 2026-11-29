@@ -1,42 +1,18 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Award, CheckCircle, XCircle, RotateCcw, Zap } from "lucide-react";
-import { supabase } from "../../supabaseClient";
-
-interface Quiz {
-  id: string;
-  title: string;
-  description: string;
-}
-
-interface Question {
-  id: string;
-  question_text: string;
-  options: string[];
-  correct_option: number;
-  explanation: string;
-  level: string; // Added level field
-}
+import {
+  fetchSoldaduraQuiz,
+  SoldaduraQuestionDTO,
+  SoldaduraQuizDTO,
+} from "../../services/learningService";
 
 const LEVELS = ["Básico", "Intermedio", "Avanzado"];
-
-const parseQuestionOptions = (rawOptions: unknown): string[] => {
-  if (Array.isArray(rawOptions)) return rawOptions.map(String);
-  if (typeof rawOptions === "string") {
-    try {
-      const parsed = JSON.parse(rawOptions);
-      return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-};
 
 const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   onComplete,
 }) => {
-  const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [quiz, setQuiz] = useState<SoldaduraQuizDTO | null>(null);
+  const [questions, setQuestions] = useState<SoldaduraQuestionDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -62,42 +38,14 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
   useEffect(() => {
     let isMounted = true;
     clearNextTimer();
-    const fetchQuiz = async () => {
+    const loadQuiz = async () => {
       setLoading(true);
       setError(null);
       try {
-        const { data: quizData, error: quizError } = await supabase
-          .from("quizzes")
-          .select("id, title, description")
-          .eq("title", "Quiz de Soldadura")
-          .single();
+        const { quiz: quizData, questions: parsedQuestions } =
+          await fetchSoldaduraQuiz(selectedLevel);
         if (!isMounted) return;
-        if (quizError || !quizData) {
-          setError("No se pudo cargar el quiz de soldadura.");
-          setLoading(false);
-          return;
-        }
         setQuiz(quizData);
-        const { data: questionsData, error: questionsError } = await supabase
-          .from("quiz_questions")
-          .select(
-            "id, question_text, options, correct_option, explanation, level"
-          )
-          .eq("quiz_id", quizData.id)
-          .eq("level", selectedLevel)
-          .order("created_at", { ascending: true });
-        if (!isMounted) return;
-        if (questionsError || !questionsData) {
-          setError("No se pudieron cargar las preguntas del quiz.");
-          setLoading(false);
-          return;
-        }
-        const parsedQuestions = questionsData.map(
-          (q): Question => ({
-            ...q,
-            options: parseQuestionOptions(q.options),
-          })
-        );
         setQuestions(parsedQuestions);
         setCurrentQuestion(0);
         setSelectedAnswer(null);
@@ -105,13 +53,19 @@ const SoldaduraQuiz: React.FC<{ onComplete?: (score: number) => void }> = ({
         setScore(0);
         setAnswers([]);
         setQuizCompleted(false);
-      } catch {
-        if (isMounted) setError("Error de conexión con Supabase.");
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Error de conexión con Supabase."
+          );
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
     };
-    fetchQuiz();
+    loadQuiz();
     return () => {
       isMounted = false;
     };

@@ -17,10 +17,10 @@ Estado sincronizado con los issues `#7`, `#8` y `#9`.
 ## 🔥 Próxima prioridad (para retomar desarrollo)
 
 ### Fase 2 restante (Issue #7)
-- [ ] Extraer lógica matemática de `EngranajCalculator.tsx` y `MaterialesCalculator.tsx` a `src/domain/` y sus consultas a `src/services/learningService.ts`.
-- [ ] Reemplazar los 3 stubs de test restantes (`EngranajCalculator.test.tsx`, `MaterialesCalculator.test.tsx`, `SoldaduraQuiz.test.tsx`) por pruebas con mocks de servicio.
+- [x] Extraer lógica matemática de `EngranajCalculator.tsx` y `MaterialesCalculator.tsx` a `src/domain/` (`gears.ts`, `materials.ts`) y sus consultas (junto a `SoldaduraQuiz.tsx`) a `src/services/learningService.ts`.
+- [x] Reemplazar los 3 stubs de test restantes (`EngranajCalculator.test.tsx`, `MaterialesCalculator.test.tsx`, `SoldaduraQuiz.test.tsx`) por pruebas con mocks de servicio.
+- [x] Conectar los 3 botones de "Acceso Rápido" en `ResourcesSection.tsx` a los filtros del catálogo.
 - [ ] Filtrar manuales y herramientas por `process_id` / `process_name` en `ProcessSection.tsx` (requiere columna en Supabase).
-- [ ] Conectar o retirar los 3 botones de "Acceso Rápido" en `ResourcesSection.tsx`.
 
 ### Fase 3 restante (Issue #8)
 - [ ] Configurar pruebas E2E con Playwright para flujos críticos.
