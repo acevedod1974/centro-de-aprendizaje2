@@ -2,15 +2,18 @@
 import { vi } from "vitest";
 
 // Global browser API mocks for Vitest
-globalThis.window.getComputedStyle = vi.fn(() => ({
-  getPropertyValue: vi.fn(),
-}));
+globalThis.window.getComputedStyle = vi.fn(
+  () =>
+    ({
+      getPropertyValue: vi.fn(),
+    }) as unknown as CSSStyleDeclaration
+);
 globalThis.window.scrollTo = vi.fn();
 globalThis.HTMLCanvasElement.prototype.getContext = vi.fn();
-globalThis.navigator.clipboard = { writeText: vi.fn() } as Pick<
-  Clipboard,
-  "writeText"
->;
+Object.defineProperty(globalThis.navigator, "clipboard", {
+  value: { writeText: vi.fn().mockResolvedValue(undefined) },
+  configurable: true,
+});
 
 // Mock html2canvas to prevent errors in PDF export
 vi.mock("html2canvas", () => ({

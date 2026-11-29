@@ -445,7 +445,7 @@ const VelocidadCorteCalculator: React.FC = () => {
                             font: {
                               family: "Inter",
                               size: 13,
-                              weight: "medium",
+                              weight: 500,
                             },
                           },
                           ticks: {
@@ -460,7 +460,7 @@ const VelocidadCorteCalculator: React.FC = () => {
                             font: {
                               family: "Inter",
                               size: 13,
-                              weight: "medium",
+                              weight: 500,
                             },
                           },
                           ticks: {
@@ -554,7 +554,7 @@ const VelocidadCorteCalculator: React.FC = () => {
                     display: true,
                     text: "Material",
                     color: "#64748B",
-                    font: { family: "Inter", size: 13, weight: "medium" },
+                    font: { family: "Inter", size: 13, weight: 500 },
                   },
                   ticks: {
                     color: "#64748B",
@@ -565,7 +565,7 @@ const VelocidadCorteCalculator: React.FC = () => {
                     display: true,
                     text: "Velocidad (m/min)",
                     color: "#64748B",
-                    font: { family: "Inter", size: 13, weight: "medium" },
+                    font: { family: "Inter", size: 13, weight: 500 },
                   },
                   min: 0,
                   max:

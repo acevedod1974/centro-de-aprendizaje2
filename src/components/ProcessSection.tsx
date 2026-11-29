@@ -45,7 +45,7 @@ interface ToolResource {
   id: number;
   title: string;
   type: string; // 'calculator' or 'simulator'
-  process_name: string;
+  process_name?: string;
   url: string;
   icon?: string;
   available?: boolean;
@@ -332,7 +332,7 @@ const ProcessSection: React.FC = () => {
           {selectedProcessData ? (
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 animate-fade-in-up border border-blue-100 dark:border-blue-900/40">
               <div className="flex items-center space-x-4 mb-6">
-                {getProcessImage(selectedProcessData, selectedProcess)}
+                {getProcessImage(selectedProcessData, selectedProcess ?? undefined)}
                 <div>
                   <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
                     {selectedProcessData.name}

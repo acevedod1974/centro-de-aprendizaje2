@@ -27,11 +27,11 @@ const ProgressTracker: React.FC = () => {
   const averageScore = (() => {
     const scores = quizIds
       .map((id) => userProgress[id]?.bestScore)
-      .filter((score) => typeof score === "number" && !isNaN(score));
+      .filter(
+        (score): score is number => typeof score === "number" && !isNaN(score)
+      );
     if (scores.length === 0) return 0;
-    return Math.round(
-      scores.reduce((a, b) => a + (b as number), 0) / scores.length
-    );
+    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
   })();
 
   // Safe guards for undefined/null/NaN values

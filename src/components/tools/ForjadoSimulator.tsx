@@ -514,7 +514,7 @@ const ForjadoSimulator: React.FC = () => {
                               font: {
                                 family: "Inter",
                                 size: 14,
-                                weight: "medium",
+                                weight: 500,
                               },
                             },
                             y: {

@@ -192,9 +192,9 @@ const CalidadInspector: React.FC = () => {
                         <div>
                           <div className="font-medium">{result.param}</div>
                           <div className="text-sm text-gray-500 dark:text-gray-400">
-                            {result.tolerance.max ? 
-                              `Máximo: ${result.tolerance.max} ${result.unit}` :
-                              `${result.tolerance.nominal}${result.tolerance.upper > 0 ? '+' : ''}${result.tolerance.upper}/${result.tolerance.lower} ${result.unit}`
+                            {"max" in result.tolerance && typeof result.tolerance.max === "number"
+                              ? `Máximo: ${result.tolerance.max} ${result.unit}`
+                              : `${result.tolerance.nominal}${result.tolerance.upper > 0 ? '+' : ''}${result.tolerance.upper}/${result.tolerance.lower} ${result.unit}`
                             }
                           </div>
                         </div>
