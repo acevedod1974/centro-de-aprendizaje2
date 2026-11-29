@@ -1,33 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { Play, Pause, RotateCcw, Settings, Gauge, Timer } from "lucide-react";
-import { supabase } from "../../supabaseClient";
-
-interface MachiningMaterial {
-  id: string;
-  name: string;
-  hardness: number;
-  machinability: number;
-}
-
-interface ToolMaterial {
-  id: string;
-  name: string;
-  durability: number;
-  speed: number;
-}
-
-interface MachineType {
-  id: string;
-  name: string;
-  efficiency: number;
-  precision: number;
-}
+import { calculateMachiningDelta } from "../../domain/machining";
+import {
+  fetchMachiningData,
+  MachiningMaterialDTO,
+  ToolMaterialDTO,
+  MachineTypeDTO,
+} from "../../services/learningService";
 
 const MecanizadoSimulator: React.FC = () => {
   // --- Dynamic Data State ---
-  const [materials, setMaterials] = useState<MachiningMaterial[]>([]);
-  const [toolMaterials, setToolMaterials] = useState<ToolMaterial[]>([]);
-  const [machineTypes, setMachineTypes] = useState<MachineType[]>([]);
+  const [materials, setMaterials] = useState<MachiningMaterialDTO[]>([]);
+  const [toolMaterials, setToolMaterials] = useState<ToolMaterialDTO[]>([]);
+  const [machineTypes, setMachineTypes] = useState<MachineTypeDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,46 +31,24 @@ const MecanizadoSimulator: React.FC = () => {
   // --- Fetch all data from Supabase ---
   useEffect(() => {
     let isMounted = true;
-    const fetchAll = async () => {
+    const loadAll = async () => {
       setLoading(true);
       setError(null);
       try {
-        const [
-          { data: matData, error: matError },
-          { data: toolData, error: toolError },
-          { data: machineData, error: machineError },
-        ] = await Promise.all([
-          supabase.from("materials").select("*"),
-          supabase.from("machining_tools").select("*"),
-          supabase.from("machining_machines").select("*"),
-        ]);
+        const {
+          materials: matData,
+          tools: toolData,
+          machines: machineData,
+        } = await fetchMachiningData();
         if (!isMounted) return;
 
-        if (matError) {
-          throw new Error(
-            "No se pudieron cargar los materiales de pieza. Detalle: " +
-              matError.message
-          );
-        }
-        if (toolError) {
-          throw new Error(
-            "No se pudieron cargar los materiales de herramienta. Detalle: " +
-              toolError.message
-          );
-        }
-        if (machineError) {
-          throw new Error("No se pudieron cargar los tipos de máquina.");
-        }
+        setMaterials(matData);
+        setToolMaterials(toolData);
+        setMachineTypes(machineData);
 
-        setMaterials(matData || []);
-        setToolMaterials(toolData || []);
-        setMachineTypes(machineData || []);
-
-        setMaterial((prev) => prev || (matData && matData[0]?.id) || "");
-        setToolMaterial((prev) => prev || (toolData && toolData[0]?.id) || "");
-        setMachineType(
-          (prev) => prev || (machineData && machineData[0]?.id) || ""
-        );
+        setMaterial((prev) => prev || matData[0]?.id || "");
+        setToolMaterial((prev) => prev || toolData[0]?.id || "");
+        setMachineType((prev) => prev || machineData[0]?.id || "");
       } catch (err) {
         if (!isMounted) return;
         if (err instanceof Error) {
@@ -97,7 +60,7 @@ const MecanizadoSimulator: React.FC = () => {
         if (isMounted) setLoading(false);
       }
     };
-    fetchAll();
+    loadAll();
     return () => {
       isMounted = false;
     };
@@ -129,11 +92,14 @@ const MecanizadoSimulator: React.FC = () => {
       const materialData = materials.find((m) => m.id === material);
       const toolData = toolMaterials.find((t) => t.id === toolMaterial);
       if (!materialData || !toolData) return;
-      const mrr = (spindleSpeed * feedRate * depthOfCut) / 600000; // cm³ per 0.1s
+      const { mrr, wearRate } = calculateMachiningDelta({
+        spindleSpeed,
+        feedRate,
+        depthOfCut,
+        materialHardness: materialData.hardness,
+        toolDurability: toolData.durability,
+      });
       setMaterialRemoved((prev) => Math.max(prev + mrr, 0));
-      const safeDurability = toolData.durability > 0 ? toolData.durability : 1;
-      const wearRate =
-        ((spindleSpeed / 10000) * materialData.hardness) / safeDurability;
       setToolWear((prev) => Math.min(Math.max(prev + wearRate, 0), 100));
     }, 100);
     return () => clearInterval(interval);

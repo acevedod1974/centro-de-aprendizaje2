@@ -1,16 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Calculator, Info, RotateCcw } from "lucide-react";
-import { supabase } from "../../supabaseClient";
 import { Line } from "react-chartjs-2";
 import "../../lib/chartSetup";
-
-interface CuttingMaterial {
-  id: string;
-  name: string;
-  key: string;
-  recommended_speed: number;
-  color: string;
-}
+import {
+  calculateRpm,
+  validateDiameter,
+} from "../../domain/cuttingSpeed";
+import {
+  CuttingMaterialDTO,
+  fetchCuttingMaterials,
+} from "../../services/learningService";
 
 const VelocidadCorteCalculator: React.FC = () => {
   const [diameter, setDiameter] = useState<number>(50);
@@ -18,7 +17,7 @@ const VelocidadCorteCalculator: React.FC = () => {
   const [rpm, setRpm] = useState<number>(0);
   const [feedRate, setFeedRate] = useState<number>(0.1);
   const [material, setMaterial] = useState<string>("");
-  const [materials, setMaterials] = useState<CuttingMaterial[]>([]);
+  const [materials, setMaterials] = useState<CuttingMaterialDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,26 +33,28 @@ const VelocidadCorteCalculator: React.FC = () => {
   const [pdfError, setPdfError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchMaterials = async () => {
+    let isMounted = true;
+    const loadMaterials = async () => {
       setLoading(true);
       setError(null);
       try {
-        const { data, error } = await supabase
-          .from("cutting_materials")
-          .select("*");
-        if (error || !data) throw error;
+        const data = await fetchCuttingMaterials();
+        if (!isMounted) return;
         setMaterials(data);
         if (data.length > 0) {
           setMaterial(data[0].key);
           setCutSpeed(data[0].recommended_speed);
         }
       } catch {
-        setError("Error al cargar materiales desde Supabase.");
+        if (isMounted) setError("Error al cargar materiales desde Supabase.");
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
-    fetchMaterials();
+    loadMaterials();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -64,12 +65,10 @@ const VelocidadCorteCalculator: React.FC = () => {
   }, [showCheck]);
 
   useEffect(() => {
-    if (diameter > 0 && cutSpeed > 0) {
-      const calculatedRPM = (cutSpeed * 1000) / (Math.PI * diameter);
-      setRpm(Math.round(calculatedRPM));
+    const calculatedRPM = calculateRpm(cutSpeed, diameter);
+    setRpm(calculatedRPM);
+    if (calculatedRPM > 0) {
       setShowCheck(true);
-    } else {
-      setRpm(0);
     }
   }, [diameter, cutSpeed]);
 
@@ -83,17 +82,14 @@ const VelocidadCorteCalculator: React.FC = () => {
     if (material && !selectedMaterials.includes(material)) {
       setSelectedMaterials((prev) => [...prev, material]);
     }
-    // eslint-disable-next-line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [material]);
 
   const handleDiameterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = Number(e.target.value);
-    if (isNaN(value) || value <= 0) {
-      setDiameterError("Valor inválido para el diámetro.");
-    } else if (value > 1000) {
-      setDiameterError("Valor fuera de rango permitido para el diámetro.");
-    } else {
-      setDiameterError(null);
+    const validationError = validateDiameter(value);
+    setDiameterError(validationError);
+    if (!validationError) {
       setDiameter(value);
     }
   };

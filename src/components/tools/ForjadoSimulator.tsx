@@ -7,26 +7,14 @@ import {
   Gauge,
   Timer,
 } from "lucide-react";
-import { supabase } from "../../supabaseClient";
 import { Line } from "react-chartjs-2";
 import "../../lib/chartSetup";
-
-interface ForgingMaterial {
-  id: number;
-  name: string;
-  key: string;
-  temp_min: number;
-  temp_max: number;
-  resistance: number;
-}
-
-interface ForgingProcess {
-  id: number;
-  name: string;
-  key: string;
-  efficiency: number;
-  uniformity: number;
-}
+import { calculateForgingStep } from "../../domain/forging";
+import {
+  fetchForgingData,
+  ForgingMaterialDTO,
+  ForgingProcessDTO,
+} from "../../services/learningService";
 
 const ForjadoSimulator: React.FC = () => {
   const [isRunning, setIsRunning] = useState(false);
@@ -37,8 +25,8 @@ const ForjadoSimulator: React.FC = () => {
   const [materialType, setMaterialType] = useState<string>("acero");
   const [forgeType, setForgeType] = useState<string>("libre");
   const [simulationSpeed, setSimulationSpeed] = useState(1);
-  const [materials, setMaterials] = useState<ForgingMaterial[]>([]);
-  const [forgeTypes, setForgeTypes] = useState<ForgingProcess[]>([]);
+  const [materials, setMaterials] = useState<ForgingMaterialDTO[]>([]);
+  const [forgeTypes, setForgeTypes] = useState<ForgingProcessDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<
@@ -53,20 +41,13 @@ const ForjadoSimulator: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    const fetchData = async () => {
+    const loadData = async () => {
       setLoading(true);
       setError(null);
       try {
-        const [
-          { data: matData, error: matError },
-          { data: procData, error: procError },
-        ] = await Promise.all([
-          supabase.from("materials").select("*"),
-          supabase.from("forging_processes").select("*"),
-        ]);
+        const { materials: matData, processes: procData } =
+          await fetchForgingData();
         if (!isMounted) return;
-        if (matError || !matData) throw matError;
-        if (procError || !procData) throw procError;
         setMaterials(matData);
         setForgeTypes(procData);
         if (!materialType && matData.length > 0)
@@ -78,7 +59,7 @@ const ForjadoSimulator: React.FC = () => {
         if (isMounted) setLoading(false);
       }
     };
-    fetchData();
+    loadData();
     return () => {
       isMounted = false;
     };
@@ -95,49 +76,29 @@ const ForjadoSimulator: React.FC = () => {
     const forge = forgeTypes.find((f) => f.key === forgeType);
     if (!material || !forge) return;
 
-    const tempSpan = material.temp_max - material.temp_min;
-    const safeResistance = material.resistance > 0 ? material.resistance : 1;
-
     const interval = setInterval(() => {
       const current = simRef.current;
-      const tempFactor =
-        tempSpan > 0
-          ? Math.max(0, Math.min(1, (current.temperature - material.temp_min) / tempSpan))
-          : 0;
-      const effectiveForce =
-        (force * tempFactor * forge.efficiency) / safeResistance;
+      const next = calculateForgingStep({
+        time: current.time,
+        deformation: current.deformation,
+        temperature: current.temperature,
+        force,
+        simulationSpeed,
+        tempMin: material.temp_min,
+        tempMax: material.temp_max,
+        resistance: material.resistance,
+        efficiency: forge.efficiency,
+      });
 
-      const nextTime = current.time + simulationSpeed;
-      const nextDeformation = Math.min(
-        current.deformation + effectiveForce * simulationSpeed * 0.01,
-        100
-      );
-      const nextTemperature = Math.max(
-        20,
-        current.temperature - simulationSpeed * 2
-      );
-
-      simRef.current = {
-        time: nextTime,
-        deformation: nextDeformation,
-        temperature: nextTemperature,
-      };
-
-      setTime(nextTime);
-      setDeformation(nextDeformation);
-      setTemperature(nextTemperature);
+      simRef.current = next;
+      setTime(next.time);
+      setDeformation(next.deformation);
+      setTemperature(next.temperature);
       setHistory((prev) => {
-        const next = [
-          ...prev,
-          {
-            time: nextTime,
-            deformation: nextDeformation,
-            temperature: nextTemperature,
-          },
-        ];
-        return next.length > MAX_HISTORY_POINTS
-          ? next.slice(next.length - MAX_HISTORY_POINTS)
-          : next;
+        const updated = [...prev, next];
+        return updated.length > MAX_HISTORY_POINTS
+          ? updated.slice(updated.length - MAX_HISTORY_POINTS)
+          : updated;
       });
     }, 100);
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle, XCircle, AlertTriangle, Ruler } from 'lucide-react';
+import { checkTolerance, Tolerance } from '../../domain/quality';
 
 const CalidadInspector: React.FC = () => {
   const [selectedPart, setSelectedPart] = useState<string>('eje');
@@ -21,29 +22,6 @@ const CalidadInspector: React.FC = () => {
     engranaje: { name: 'Engranaje Cilíndrico', icon: '⚙️' },
     rodamiento: { name: 'Rodamiento de Bolas', icon: '🔵' },
     brida: { name: 'Brida de Conexión', icon: '🔗' }
-  };
-
-  interface RangeTolerance {
-    nominal: number;
-    upper: number;
-    lower: number;
-    max?: undefined;
-  }
-  interface MaxTolerance {
-    max: number;
-    nominal?: undefined;
-    upper?: undefined;
-    lower?: undefined;
-  }
-  type Tolerance = RangeTolerance | MaxTolerance;
-
-  const checkTolerance = (measurement: number, tolerance: Tolerance) => {
-    if (typeof tolerance.max === "number") {
-      return measurement <= tolerance.max;
-    }
-    const upperLimit = tolerance.nominal + tolerance.upper;
-    const lowerLimit = tolerance.nominal + tolerance.lower;
-    return measurement >= lowerLimit && measurement <= upperLimit;
   };
 
   const getStatusIcon = (measurement: number, tolerance: Tolerance) => {
