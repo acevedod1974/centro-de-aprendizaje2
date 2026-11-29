@@ -456,9 +456,10 @@ const EngranajCalculator: React.FC = () => {
                         )}`}
                       >
                         Factor de Servicio:{" "}
-                        {validService
+                        {typeof appData.service_factor === "number" &&
+                        appData.service_factor > 0
                           ? appData.service_factor
-                          : appData && appData.service_factor === undefined
+                          : appData.service_factor === undefined
                           ? "(Dato no encontrado en BD)"
                           : "No disponible"}
                       </span>
