@@ -2,15 +2,18 @@
 import { vi } from "vitest";
 
 // Global browser API mocks for Vitest
-globalThis.window.getComputedStyle = vi.fn(() => ({
-  getPropertyValue: vi.fn(),
-}));
+globalThis.window.getComputedStyle = vi.fn(
+  () =>
+    ({
+      getPropertyValue: vi.fn(),
+    }) as unknown as CSSStyleDeclaration
+);
 globalThis.window.scrollTo = vi.fn();
 globalThis.HTMLCanvasElement.prototype.getContext = vi.fn();
-globalThis.navigator.clipboard = { writeText: vi.fn() } as Pick<
-  Clipboard,
-  "writeText"
->;
+Object.defineProperty(globalThis.navigator, "clipboard", {
+  value: { writeText: vi.fn().mockResolvedValue(undefined) },
+  configurable: true,
+});
 
 // Mock html2canvas to prevent errors in PDF export
 vi.mock("html2canvas", () => ({
@@ -44,10 +47,14 @@ vi.mock("react-chartjs-2", () => ({
   Chart: () => <div data-testid="chartjs-chart" />,
   Line: () => <div data-testid="chartjs-line" />,
 }));
+const { mockPdfSave } = vi.hoisted(() => ({
+  mockPdfSave: vi.fn(),
+}));
+
 vi.mock("jspdf", () => {
   class JsPDFMock {
     addImage = vi.fn();
-    save = vi.fn();
+    save = mockPdfSave;
   }
   return {
     default: JsPDFMock,
@@ -83,6 +90,10 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import VelocidadCorteCalculator from "../VelocidadCorteCalculator";
 
 describe("VelocidadCorteCalculator", () => {
+  beforeEach(() => {
+    mockPdfSave.mockClear();
+  });
+
   it("renders loading state", async () => {
     render(<VelocidadCorteCalculator />);
     expect(screen.getByText(/cargando materiales/i)).toBeInTheDocument();
@@ -141,7 +152,7 @@ describe("VelocidadCorteCalculator", () => {
     const pdfBtn = screen.getByLabelText(/descargar análisis en pdf/i);
     fireEvent.click(pdfBtn);
     await waitFor(() => {
-      expect(pdfBtn).toBeInTheDocument();
+      expect(mockPdfSave).toHaveBeenCalledWith("velocidades_corte_analisis.pdf");
     });
   });
 

@@ -1,66 +1,35 @@
-# TODO List
+# TODO List — Centro de Aprendizaje
 
-## 🔥 Prioridad Alta
+Estado sincronizado con los issues `#7`, `#8` y `#9`.
 
-- [x] **Migración Completa a SPA:** ✅ Navegación React Router, scroll-to-top automático, enlaces internos actualizados.
-- [ ] **Persistencia de Datos del Planificador:** Guardar y cargar planes de estudio (localStorage o backend).
-- [ ] **Accesibilidad (a11y):** Mejorar la accesibilidad de todos los componentes. [En progreso: badges, ARIA, focus, roles, tooltips, etc.]
-- [x] **Diseño Responsivo:** Todos los componentes principales y páginas son responsivos y han sido revisados. (Pulido menor pendiente)
-- [ ] **Autenticación de Usuarios (opcional):** Implementar sistema de registro e inicio de sesión si se requiere.
-- [x] **Migración total de datos a Supabase:** Todos los datos de procesos, recursos, materiales, aplicaciones de engranajes, herramientas y quizzes migrados y consumidos dinámicamente desde Supabase. Eliminados arrays hardcodeados.
-- [x] **Refactor de calculadoras y simuladores:** Materiales, aplicaciones y parámetros ahora se obtienen de Supabase. Manejo robusto de errores y loading.
-- [x] **Eliminación de any:** Todo el código usa tipado estricto TypeScript.
-- [x] **Logging y diagnóstico Supabase:** Se agregó logging para diagnosticar conectividad y datos recibidos.
-- [x] **Compatibilidad de campos Supabase:** El código acepta temporalmente `service_factor` y `servicefactor` en gear_applications. Se recomienda renombrar la columna a `service_factor` (ver README y Developer Manual).
-- [x] **Modernización Home:** Rediseño visual y mejora de la página de inicio para coherencia y atractivo visual.
-- [x] **Comparar Materiales en VelocidadCorteCalculator:** Selección múltiple y análisis comparativo en el gráfico.
-- [x] **Exportar PDF y Copiar Resultados:** Botones para exportar análisis y copiar resultados en calculadoras.
+## ✅ Completado (Fase 1 + Fase 2A + Fase 2B)
 
-## 🛠️ Funcionalidades y Mejoras
+- [x] Migración completa a SPA con React Router v7 y datos en Supabase.
+- [x] Seguridad: **0 vulnerabilidades** en `npm audit` / Dependabot, validación de variables `VITE_SUPABASE_*`, sanitización de URLs (`src/utils/sanitizeUrl.ts`) y `/auth-test` restringido a `DEV`.
+- [x] Estabilidad: `ErrorBoundary` global, corrección de `ForjadoSimulator` (intervalo/memoria), `SoldaduraQuiz` (porcentaje/timers), `EvaluationSection` (fallback + logro `first-quiz`), `ProgressTracker`, `ThemeContext` y `ToastContext`.
+- [x] Limpieza: eliminación de `StudyPlanner`/`TasksContext` (código muerto), `recharts`, `brace-expansion`, `audit.json`, `repomix-output.xml` y `console.log` de depuración.
+- [x] Rendimiento: code-splitting con `React.lazy` + `<Suspense>` en rutas y herramientas, carga dinámica de `jspdf`/`html2canvas`, registro centralizado de Chart.js (`src/lib/chartSetup.ts`) y extracción de `ProcessDiagrams.tsx`.
+- [x] Arquitectura: creación de `src/domain/` (`cuttingSpeed`, `forging`, `machining`, `quality`) y `src/services/learningService.ts`.
+- [x] CI/CD y calidad: `.github/workflows/ci.yml` (`typecheck`, `lint`, `test`, `build`), 0 errores y 0 warnings en ESLint, tests unitarios de dominio y tests de componentes con mocks deterministas.
 
-- [ ] **Desarrollo Backend:** Configurar un backend básico para guardar progreso de usuarios (si aplica).
-- [ ] **Contenido Detallado para Módulos:**
-  - [ ] Añadir más preguntas y escenarios a `SoldaduraQuiz`.
-  - [ ] Expandir parámetros y materiales en `ForjadoSimulator`.
-  - [ ] Añadir más tipos de materiales y herramientas a `VelocidadCorteCalculator`.
-- [ ] **Internacionalización (i18n):** Preparar la aplicación para múltiples idiomas.
-- [x] **Animaciones y Transiciones:** Añadir feedback visual sutil (ya implementado en calculadoras y charts).
-- [ ] **Mejorar la interfaz del `ProgressTracker`:** Hacerlo más intuitivo.
-- [ ] **Personalización del Tema:** Permitir más opciones de temas además de claro/oscuro.
-- [ ] **Historial de Cálculos:** Mostrar y exportar historial de cálculos recientes en calculadoras.
-- [ ] **Notas de Usuario:** Permitir guardar notas por cálculo (localStorage).
-- [ ] **Modo Experto:** Campos avanzados y fórmulas personalizables.
-- [ ] **Compartir Resultados:** Generar link compartible con parámetros del cálculo.
+---
 
-## 🧪 Pruebas
+## 🔥 Próxima prioridad (para retomar desarrollo)
 
-- [ ] **Pruebas Unitarias:** Incrementar la cobertura de pruebas para los componentes.
-- [ ] **Pruebas de Integración:** Probar el flujo entre diferentes secciones.
-- [ ] **Pruebas E2E:** Configurar pruebas end-to-end.
+### Fase 2 restante (Issue #7)
+- [x] Extraer lógica matemática de `EngranajCalculator.tsx` y `MaterialesCalculator.tsx` a `src/domain/` (`gears.ts`, `materials.ts`) y sus consultas (junto a `SoldaduraQuiz.tsx`) a `src/services/learningService.ts`.
+- [x] Reemplazar los 3 stubs de test restantes (`EngranajCalculator.test.tsx`, `MaterialesCalculator.test.tsx`, `SoldaduraQuiz.test.tsx`) por pruebas con mocks de servicio.
+- [x] Conectar los 3 botones de "Acceso Rápido" en `ResourcesSection.tsx` a los filtros del catálogo.
+- [ ] Filtrar manuales y herramientas por `process_id` / `process_name` en `ProcessSection.tsx` (requiere columna en Supabase).
 
-## 📝 Documentación
+### Fase 3 restante (Issue #8)
+- [ ] Configurar pruebas E2E con Playwright para flujos críticos.
+- [ ] Evaluar `@tanstack/react-query` para caché, deduplicación y reintentos en `src/services/`.
+- [ ] Revisar accesibilidad en formularios de calculadoras (`label`/`htmlFor`, navegación por teclado).
+- [ ] Redactar guía de usuario final.
 
-- [x] **Actualizar documentación tras migración Supabase:** README y Developer Manual actualizados con instrucciones y SQL para migrar/renombrar columnas.
-- [x] **Documentar nuevas features avanzadas:** Comparar materiales, exportar PDF, copiar resultados, mejoras de accesibilidad.
-- [ ] **Comentarios en Código:** Mejorar la documentación interna del código.
-- [ ] **Guía de Usuario:** Crear una guía básica para los usuarios finales.
-- [ ] **Documentación de API (si aplica):** Documentar los endpoints del backend.
-
-## 🚀 Despliegue y Optimización
-
-- [ ] **Configurar CI/CD:** Automatizar el proceso de build y despliegue.
-- [ ] **Optimización de Performance:** Analizar y mejorar tiempos de carga.
-
-## ✅ Completado Reciente
-
-- [x] Migración a React Router y SPA.
-- [x] Unificación de contexto de progreso y log de actividad.
-- [x] Modularización de tarjetas de quiz.
-- [x] Scroll-to-top automático en navegación y apertura de simuladores.
-- [x] Refactorización de navegación y enlaces internos.
-- [x] Migrate materials data to Supabase and refactor MaterialesCalculator to use dynamic fetch.
-- [x] Test MaterialesCalculator with new materials and edge cases.
-- [x] Review other calculators for hardcoded data.
-- [x] Update documentación tras migraciones Supabase.
-- [x] Rediseño y modernización de la Home para mayor atractivo visual y coherencia.
-- [x] Comparar materiales y exportar análisis en PDF/copia en calculadoras.
+### Fase 4 — Backlog (Issue #9)
+- [ ] Autenticación real y sincronización de progreso/logros en Supabase con RLS.
+- [ ] Historial de cálculos recientes, notas por cálculo y links compartibles.
+- [ ] Modo experto en calculadoras, internacionalización (i18n) y personalización avanzada de tema.
+- [ ] Migración planificada a Tailwind CSS v4.

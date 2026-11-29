@@ -7,15 +7,16 @@ import {
   ExternalLink,
   Search,
 } from "lucide-react";
-import { supabase } from "../supabaseClient";
 import { Resource } from "./resourcesData";
 import { sanitizeUrl } from "../utils/sanitizeUrl";
+import {
+  fetchResourcesCatalog,
+  ResourceCategoryDTO,
+} from "../services/learningService";
 
 const ResourcesSection: React.FC = () => {
   const [resources, setResources] = useState<Resource[]>([]);
-  const [categories, setCategories] = useState<
-    { id: string; name: string; icon: string }[]
-  >([]);
+  const [categories, setCategories] = useState<ResourceCategoryDTO[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -27,41 +28,16 @@ const ResourcesSection: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const [resResult, catResult] = await Promise.all([
-          supabase
-            .from("resources")
-            .select("*")
-            .order("id", { ascending: true }),
-          supabase
-            .from("resource_categories")
-            .select("id, name, icon")
-            .order("id", { ascending: true }),
-        ]);
+        const catalog = await fetchResourcesCatalog();
         if (!isMounted) return;
-        if (resResult.error) {
-          setError(
-            "No se pudieron cargar los recursos. Intenta de nuevo más tarde."
-          );
-          setResources([]);
-        } else {
-          const mapped = (resResult.data || []).map(
-            (r: Resource & { downloadUrl?: string; viewUrl?: string }) => ({
-              ...r,
-              download_url: r.download_url || r.downloadUrl,
-              view_url: r.view_url || r.viewUrl,
-            })
-          ) as Resource[];
-          setResources(mapped);
-        }
-        if (catResult.error) {
-          setCategories([]);
-        } else {
-          setCategories(catResult.data || []);
-        }
-      } catch {
+        setResources(catalog.resources);
+        setCategories(catalog.categories);
+      } catch (err) {
         if (!isMounted) return;
         setError(
-          "No se pudieron cargar los recursos. Intenta de nuevo más tarde."
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar los recursos. Intenta de nuevo más tarde."
         );
         setResources([]);
       } finally {
@@ -304,7 +280,15 @@ const ResourcesSection: React.FC = () => {
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Guía completa de procesos de fabricación
                 </p>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSearchTerm("manual");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
                   Abrir Manual
                 </button>
               </div>
@@ -315,7 +299,15 @@ const ResourcesSection: React.FC = () => {
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Velocidades de corte y parámetros
                 </p>
-                <button className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSearchTerm("tabla");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                >
                   Ver Tablas
                 </button>
               </div>
@@ -326,7 +318,15 @@ const ResourcesSection: React.FC = () => {
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Imágenes de procesos industriales
                 </p>
-                <button className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSearchTerm("galería");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+                >
                   Ver Galería
                 </button>
               </div>
