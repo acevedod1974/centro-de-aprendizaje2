@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, CheckCircle, XCircle, AlertTriangle, Ruler } from 'lucide-react';
+import { CheckCircle, XCircle, AlertTriangle, Ruler } from 'lucide-react';
 
 const CalidadInspector: React.FC = () => {
   const [selectedPart, setSelectedPart] = useState<string>('eje');
@@ -9,7 +9,7 @@ const CalidadInspector: React.FC = () => {
     roughness: 1.6,
     roundness: 0.008
   });
-  const [tolerances, setTolerances] = useState({
+  const [tolerances] = useState({
     diameter: { nominal: 25, upper: 0.05, lower: -0.05 },
     length: { nominal: 100, upper: 0.2, lower: -0.2 },
     roughness: { max: 3.2 },
