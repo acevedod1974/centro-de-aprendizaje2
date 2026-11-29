@@ -47,7 +47,7 @@ beforeAll(() => {
         transform: () => {},
         rect: () => {},
         clip: () => {},
-      }) as unknown as CanvasRenderingContext2D) as typeof HTMLCanvasElement.prototype.getContext;
+      }) as unknown as CanvasRenderingContext2D) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   }
 });
 

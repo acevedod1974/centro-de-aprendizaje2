@@ -517,26 +517,26 @@ const ForjadoSimulator: React.FC = () => {
                                 weight: 500,
                               },
                             },
-                            y: {
-                              title: {
-                                display: true,
-                                text: "Valor",
-                                color: "rgb(156, 163, 175)",
-                                font: {
-                                  family: "Inter",
-                                  size: 14,
-                                  weight: "medium",
-                                },
+                          },
+                          y: {
+                            title: {
+                              display: true,
+                              text: "Valor",
+                              color: "rgb(156, 163, 175)",
+                              font: {
+                                family: "Inter",
+                                size: 14,
+                                weight: 500,
                               },
-                              min: 0,
-                              max: 100,
-                              ticks: {
-                                stepSize: 10,
-                                color: "rgb(156, 163, 175)",
-                                font: {
-                                  family: "Inter",
-                                  size: 12,
-                                },
+                            },
+                            min: 0,
+                            max: 100,
+                            ticks: {
+                              stepSize: 10,
+                              color: "rgb(156, 163, 175)",
+                              font: {
+                                family: "Inter",
+                                size: 12,
                               },
                             },
                           },
