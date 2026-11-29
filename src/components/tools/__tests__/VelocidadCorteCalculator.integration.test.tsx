@@ -29,13 +29,42 @@ vi.mock("html2canvas", () => ({
   __esModule: true,
   default: vi.fn(() => Promise.resolve(document.createElement("canvas"))),
 }));
+vi.mock("jspdf", () => ({
+  default: vi.fn().mockImplementation(() => ({
+    addImage: vi.fn(),
+    save: vi.fn(),
+  })),
+}));
+
+const mockCuttingMaterials = [
+  {
+    id: "1",
+    name: "Acero al Carbono",
+    key: "acero",
+    recommended_speed: 100,
+    color: "#3b82f6",
+  },
+  {
+    id: "2",
+    name: "Aluminio 6061",
+    key: "aluminio",
+    recommended_speed: 250,
+    color: "#10b981",
+  },
+];
 
 describe("VelocidadCorteCalculator (integración y casos avanzados)", () => {
   beforeEach(() => {
-    // Reset clipboard and mocks
+    vi.restoreAllMocks();
+    // Reset clipboard and default Supabase mock
     globalThis.navigator.clipboard = {
-      writeText: vi.fn(),
+      writeText: vi.fn().mockResolvedValue(undefined),
     } as unknown as Clipboard;
+    vi.spyOn(supabase, "from").mockReturnValue({
+      select: vi
+        .fn()
+        .mockResolvedValue({ data: mockCuttingMaterials, error: null }),
+    } as unknown as ReturnType<typeof supabase.from>);
   });
 
   it("muestra mensaje de error si falla la carga de materiales", async () => {
@@ -44,7 +73,7 @@ describe("VelocidadCorteCalculator (integración y casos avanzados)", () => {
       select: vi
         .fn()
         .mockResolvedValue({ data: null, error: new Error("Error de red") }),
-    } as unknown as { select: () => Promise<{ data: null; error: Error }> });
+    } as unknown as ReturnType<typeof supabase.from>);
 
     render(<VelocidadCorteCalculator />);
     // Espera a que desaparezca el loading
@@ -53,12 +82,10 @@ describe("VelocidadCorteCalculator (integración y casos avanzados)", () => {
         screen.queryByText(/cargando materiales de corte/i),
       ).not.toBeInTheDocument();
     });
-    // Imprime el HTML si falla
-    const html = document.body.innerHTML;
     // Busca el error exacto que pone el componente
-    expect(html).toMatch(/error al cargar materiales desde supabase/i);
-
-    (supabase.from as { mockRestore?: () => void }).mockRestore?.();
+    expect(
+      screen.getByText(/error al cargar materiales desde supabase/i),
+    ).toBeInTheDocument();
   });
 
   it("muestra advertencia si el diámetro es inválido o extremo", async () => {
